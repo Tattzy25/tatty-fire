@@ -153,30 +153,21 @@ export default function TatttyInterface() {
                   readOnly
                   className="bg-background/50 pr-12"
                   rows={8}
+                  placeholder=""
                 />
               </div>
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story"
                   name="story"
-                  placeholder="Click the mic to speak or type your story here..."
+                  placeholder=""
                   rows={8}
                   required
                   minLength={50}
                   value={story}
                   onChange={(e) => setStory(e.target.value)}
-                  className="bg-background/50 pr-12"
+                  className="bg-background/50"
                 />
-                <Button 
-                  type="button" 
-                  size="icon" 
-                  variant="ghost" 
-                  onClick={appState === 'listening' ? stopListening : startListening}
-                  className="absolute bottom-3 right-3 text-foreground/70 hover:text-primary hover:bg-primary/10"
-                  aria-label={appState === 'listening' ? "Stop recording" : "Record your story"}
-                >
-                  {appState === 'listening' ? <MicOff /> : <Mic />}
-                </Button>
               </div>
             </CardContent>
           </form>
