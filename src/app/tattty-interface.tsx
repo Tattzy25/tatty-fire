@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useActionState, useRef } from 'react';
+import { useEffect, useState, useActionState, useRef, useTransition } from 'react';
 import { handleGenerateTattoo, handleRefineTattoo, handleTextToSpeech, handleSpeechToText } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
@@ -22,6 +22,8 @@ export default function TatttyInterface() {
   const [styleKeywords, setStyleKeywords] = useState('');
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
+  const [isPending, startTransition] = useTransition();
+
 
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
@@ -92,7 +94,9 @@ export default function TatttyInterface() {
                 const base64Audio = reader.result as string;
                 const formData = new FormData();
                 formData.append('audio', base64Audio);
-                sttAction(formData);
+                startTransition(() => {
+                    sttAction(formData);
+                });
             };
             stream.getTracks().forEach(track => track.stop());
         };
