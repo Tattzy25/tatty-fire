@@ -119,7 +119,6 @@ export default function TatttyInterface() {
           <form action={generateAction} className="w-full">
             <CardContent className="pt-6">
               <div className="grid w-full gap-2 relative">
-                <Label htmlFor="story">Your Story</Label>
                 <Textarea
                   id="story"
                   name="story"
