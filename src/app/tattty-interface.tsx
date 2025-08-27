@@ -55,8 +55,8 @@ export default function TatttyInterface() {
       };
   
       recognition.onerror = (event) => {
-          console.error('Speech recognition error', event.error);
           if (event.error !== 'no-speech' && event.error !== 'aborted') {
+            console.error('Speech recognition error', event.error);
             if (event.error === 'not-allowed') {
               toast({ variant: 'destructive', title: 'Permission Denied', description: 'Microphone access was denied. Please enable it in your browser settings.' });
             } else {
