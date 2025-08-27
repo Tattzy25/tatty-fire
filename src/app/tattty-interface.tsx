@@ -28,71 +28,61 @@ export default function TatttyInterface() {
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
 
-  const [hasMicPermission, setHasMicPermission] = useState(false);
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
-    const getMicPermission = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        setHasMicPermission(true);
-        stream.getTracks().forEach(track => track.stop()); // We don't need to keep the stream open
-      } catch (error) {
-        console.error('Error accessing microphone:', error);
-        setHasMicPermission(false);
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      console.warn('Speech recognition not supported in this browser.');
+      toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported in this browser.' });
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US'; // Default language, can be changed
+    
+    recognition.onresult = (event) => {
+      let interimTranscript = '';
+      let latestFinalTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          latestFinalTranscript += event.results[i][0].transcript;
+        } else {
+          interimTranscript += event.results[i][0].transcript;
+        }
+      }
+      setStory(finalTranscript + interimTranscript);
+      if (latestFinalTranscript) {
+          setFinalTranscript(prev => prev + latestFinalTranscript + ' ');
       }
     };
-    getMicPermission();
-  }, []);
-  
-  useEffect(() => {
-    if (typeof window !== 'undefined' && hasMicPermission) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        
-        recognition.onresult = (event) => {
-          let interimTranscript = '';
-          let latestFinalTranscript = '';
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              latestFinalTranscript += event.results[i][0].transcript;
-            } else {
-              interimTranscript += event.results[i][0].transcript;
-            }
-          }
-          setStory(finalTranscript + interimTranscript);
-          if (latestFinalTranscript) {
-             setFinalTranscript(prev => prev + latestFinalTranscript + ' ');
-          }
-        };
 
-        recognition.onerror = (event) => {
-            console.error('Speech recognition error', event.error);
-            if (event.error !== 'no-speech' && event.error !== 'aborted') {
-              toast({ variant: 'destructive', title: 'Speech Error', description: 'Could not start speech recognition. Please check your microphone permissions.' });
-            }
-            setAppState('initial');
-        };
-        
-        recognition.onend = () => {
-          if (appState === 'listening' && story.length > 50) {
-              const formData = new FormData();
-              formData.append('story', story);
-              handleStorySubmit(formData);
+    recognition.onerror = (event) => {
+        console.error('Speech recognition error', event.error);
+        if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          if (event.error === 'not-allowed') {
+            toast({ variant: 'destructive', title: 'Permission Denied', description: 'Microphone access was denied. Please enable it in your browser settings.' });
           } else {
-            setAppState('initial');
+            toast({ variant: 'destructive', title: 'Speech Error', description: 'An error occurred during speech recognition.' });
           }
-        };
-
-        recognitionRef.current = recognition;
+        }
+        setAppState('initial');
+    };
+    
+    recognition.onend = () => {
+      // Check if it should submit
+      if (appState === 'listening' && story.trim().length > 0) {
+          const formData = new FormData();
+          formData.append('story', story);
+          handleStorySubmit(formData);
       } else {
-        console.warn('Speech recognition not supported in this browser.');
-        toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported in this browser.' });
+        setAppState('initial');
       }
-    }
+    };
+
+    recognitionRef.current = recognition;
     
     return () => {
       if (recognitionRef.current && appState === 'listening') {
@@ -100,27 +90,38 @@ export default function TatttyInterface() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalTranscript, toast, story, hasMicPermission]);
+  }, [finalTranscript, toast, story, appState]);
 
 
-  const startListening = () => {
-    if (recognitionRef.current) {
-      setStory('');
-      setFinalTranscript('');
-      setAppState('listening');
-      recognitionRef.current.start();
+  const startListening = async () => {
+    try {
+      // Request mic permission every time. The browser will only prompt the first time.
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop()); // Stop the track immediately, we just needed the permission
+
+      if (recognitionRef.current) {
+        setStory('');
+        setFinalTranscript('');
+        setAppState('listening');
+        recognitionRef.current.start();
+      }
+    } catch (error) {
+      console.error('Error accessing microphone:', error);
+      toast({ variant: 'destructive', title: 'Microphone Error', description: 'Could not access the microphone. Please check your browser permissions.' });
     }
   };
 
   const stopListening = () => {
     if (recognitionRef.current) {
       recognitionRef.current.stop();
-      setAppState('initial');
+      // onend will handle the state transition and submission
     }
   };
   
   const handleStorySubmit = (formData: FormData) => {
-    stopListening();
+    if (appState === 'listening') {
+        recognitionRef.current?.stop();
+    }
     generateAction(formData);
   }
   
@@ -176,20 +177,11 @@ export default function TatttyInterface() {
                   name="story-output"
                   value={story}
                   readOnly
-                  className="bg-background/50 pr-12"
+                  className="bg-background/50 pr-12 text-center"
                   rows={4}
                   placeholder=""
                 />
               </div>
-
-              {!hasMicPermission && (
-                  <Alert variant="destructive">
-                    <AlertTitle>Microphone Access Required</AlertTitle>
-                    <AlertDescription>
-                      Please allow microphone access in your browser settings to use voice input.
-                    </AlertDescription>
-                  </Alert>
-              )}
 
               <div className="flex justify-center items-center">
                 <Button
@@ -199,7 +191,6 @@ export default function TatttyInterface() {
                   onClick={appState === 'listening' ? stopListening : startListening}
                   className="w-20 h-20 rounded-full shadow-lg transition-all duration-300 ease-in-out transform hover:scale-110"
                   aria-label={appState === 'listening' ? 'Stop recording' : 'Start recording'}
-                  disabled={!hasMicPermission}
                 >
                   {appState === 'listening' ? <MicOff className="h-10 w-10" /> : <Mic className="h-10 w-10" />}
                 </Button>
@@ -249,5 +240,3 @@ export default function TatttyInterface() {
     </Card>
   );
 }
-
-    
