@@ -168,14 +168,14 @@ export default function TatttyInterface() {
       case 'listening':
         return (
           <form action={handleStorySubmit} className="w-full">
-            <CardContent className="pt-6 flex flex-col gap-4">
+            <CardContent className="pt-6 flex flex-col gap-2">
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story-output"
                   name="story-output"
                   value={transcribedStory}
                   readOnly
-                  className="bg-black/20 text-center backdrop-blur-[1px]"
+                  className="bg-black text-center backdrop-blur-sm"
                   rows={4}
                   placeholder=""
                 />
@@ -204,7 +204,7 @@ export default function TatttyInterface() {
                   minLength={50}
                   value={manualStoryInput}
                   onChange={(e) => setManualStoryInput(e.target.value)}
-                  className="bg-black/20 backdrop-blur-[1px]"
+                  className="bg-black backdrop-blur-sm"
                 />
               </div>
                <Button type="submit" disabled={isGenerating}>
