@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useActionState, useRef } from 'react';
-import { handleGenerateTattoo, handleRefineTattoo } from './actions';
+import { handleGenerateTattoo, handleRefineTattoo, handleTextToSpeech } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,9 +25,11 @@ export default function TatttyInterface() {
   
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
+  const [audioState, audioAction, isAudioLoading] = useActionState(handleTextToSpeech, { error: null, audio: null });
 
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
+  const [currentAudio, setCurrentAudio] = useState<HTMLAudioElement | null>(null);
 
   const recognitionRef = useRef<any>(null);
 
@@ -86,6 +88,10 @@ export default function TatttyInterface() {
       if (recognitionRef.current && appState === 'listening') {
         recognitionRef.current.stop();
       }
+      if (currentAudio) {
+        currentAudio.pause();
+        setCurrentAudio(null);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finalTranscript, appState]);
@@ -97,13 +103,6 @@ export default function TatttyInterface() {
         return;
     }
     try {
-      // Check for permission first, without immediately triggering the request
-      const permissions = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-      if (permissions.state === 'denied') {
-        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
-        return;
-      }
-      
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(track => track.stop());
 
@@ -137,12 +136,24 @@ export default function TatttyInterface() {
           formData.append('styleKeywords', styleKeywords);
         }
         generateAction(formData);
+
+        const ttsFormData = new FormData();
+        ttsFormData.append('text', story);
+        audioAction(ttsFormData);
+
     } else if (story.length > 0) {
         toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
     }
   }
 
   const handleMicClick = () => {
+    if (isAiSpeaking && currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      setIsAiSpeaking(false);
+      return;
+    }
+
     if (appState === 'listening') {
       stopListening();
     } else if (storyInput) {
@@ -175,6 +186,21 @@ export default function TatttyInterface() {
       setAppState('results');
     }
   }, [refineState, isRefining, toast]);
+
+  useEffect(() => {
+    if (audioState.error) {
+      toast({ variant: 'destructive', title: 'Audio Error', description: audioState.error });
+    } else if (audioState.audio) {
+      const newAudio = new Audio(audioState.audio);
+      newAudio.onplay = () => setIsAiSpeaking(true);
+      newAudio.onended = () => setIsAiSpeaking(false);
+      newAudio.onpause = () => setIsAiSpeaking(false);
+      setCurrentAudio(newAudio);
+      newAudio.play();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioState]);
+
 
   const onRefine = (formData: FormData) => {
     if (!currentImage) return;
@@ -210,7 +236,7 @@ export default function TatttyInterface() {
               />
               
               <div className="flex justify-center items-center my-[-45px] z-10">
-                 <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
+                 <PulsatingOrb isActive={appState === 'listening' || isAiSpeaking} onClick={handleMicClick} />
               </div>
 
                <Textarea
