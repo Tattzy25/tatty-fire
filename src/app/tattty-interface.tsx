@@ -40,6 +40,7 @@ export default function TatttyInterface() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
+    recognition.lang = ''; // Auto-detect language
     
     recognition.onresult = (event) => {
       let interimTranscript = '';
@@ -174,7 +175,7 @@ export default function TatttyInterface() {
                   name="story-output"
                   value={transcribedStory}
                   readOnly
-                  className="bg-background/50 text-center"
+                  className="bg-black/20 text-center backdrop-blur-[1px]"
                   rows={4}
                   placeholder=""
                 />
@@ -203,9 +204,12 @@ export default function TatttyInterface() {
                   minLength={50}
                   value={manualStoryInput}
                   onChange={(e) => setManualStoryInput(e.target.value)}
-                  className="bg-background/50"
+                  className="bg-black/20 backdrop-blur-[1px]"
                 />
               </div>
+               <Button type="submit" disabled={isGenerating}>
+                  {isGenerating ? 'Generating...' : 'Generate Tattoo'}
+              </Button>
             </CardContent>
           </form>
         );
