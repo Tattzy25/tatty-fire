@@ -70,7 +70,15 @@ export default function TatttyInterface() {
     recognition.lang = 'en-US';
 
     recognition.onstart = () => setAppState('listening');
-    recognition.onend = () => setAppState('initial');
+    recognition.onend = () => {
+        setAppState('initial');
+        // Automatically submit when the user stops talking.
+        if (story.length >= 50) {
+            const formData = new FormData();
+            formData.append('story', story);
+            generateAction(formData);
+        }
+    };
     recognition.onerror = (event) => {
       toast({ variant: 'destructive', title: 'Speech Error', description: event.error });
       setAppState('initial');
@@ -144,10 +152,6 @@ export default function TatttyInterface() {
               </div>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-              <Button type="submit" disabled={isGenerating || story.length < 50} className="w-full">
-                <Sparkles className="mr-2 h-4 w-4" />
-                {isGenerating ? 'Generating...' : 'Generate My Tattoo'}
-              </Button>
                {appState === 'listening' && <p className="text-sm text-primary animate-pulse">Listening...</p>}
             </CardFooter>
           </form>
