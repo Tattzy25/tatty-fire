@@ -193,12 +193,15 @@ export default function TatttyInterface() {
                 name="story-output"
                 value={transcribedStory}
                 readOnly
-                className={cn("bg-black/70 text-center backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary", "shadow-primary/30 border-primary/20")}
+                className={cn(
+                  'bg-black/30 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
+                  'shadow-primary/20 border-primary/20'
+                )}
                 rows={5}
                 placeholder="Your transcribed story will appear here..."
               />
               
-              <div className="flex justify-center items-center my-0 py-0">
+              <div className="flex justify-center items-center">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
 
@@ -211,7 +214,10 @@ export default function TatttyInterface() {
                 minLength={50}
                 value={manualStoryInput}
                 onChange={(e) => setManualStoryInput(e.target.value)}
-                className={cn("bg-black/70 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary", "shadow-primary/30 border-primary/20")}
+                className={cn(
+                  'bg-black/30 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
+                  'shadow-primary/20 border-primary/20'
+                )}
               />
                <button type="submit" className="hidden" aria-hidden="true" onClick={(e) => {
                  // Prevent default form submission if we're going to use the transcript
