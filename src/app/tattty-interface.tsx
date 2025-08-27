@@ -10,6 +10,8 @@ import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import PulsatingOrb from '@/components/pulsating-orb';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Mic } from 'lucide-react';
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining' | 'transcribing';
 
@@ -19,12 +21,12 @@ export default function TatttyInterface() {
   const [storyInput, setStoryInput] = useState('');
   const [styleKeywords, setStyleKeywords] = useState('');
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
-  
+  const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
+
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
   const [audioState, audioAction, isAudioLoading] = useActionState(handleTextToSpeech, { error: null, audio: null });
   const [sttState, sttAction, isTranscribing] = useActionState(handleSpeechToText, { error: null, text: null });
-
 
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
@@ -33,42 +35,81 @@ export default function TatttyInterface() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
-  const startListening = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = recorder;
-      audioChunksRef.current = [];
-
-      recorder.ondataavailable = (event) => {
-        audioChunksRef.current.push(event.data);
-      };
-
-      recorder.onstop = () => {
-        setAppState('transcribing');
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const reader = new FileReader();
-        reader.readAsDataURL(audioBlob);
-        reader.onloadend = () => {
-            const base64Audio = reader.result as string;
-            const formData = new FormData();
-            formData.append('audio', base64Audio);
-            sttAction(formData);
-        };
-        stream.getTracks().forEach(track => track.stop());
-      };
-
-      recorder.start();
-      setAppState('listening');
-
-    } catch (error) {
-      console.error('Error accessing microphone:', error);
-      if ((error as Error).name === 'NotAllowedError' || (error as Error).name === 'PermissionDeniedError') {
-        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
+  useEffect(() => {
+    const checkMicPermission = async () => {
+      if (typeof navigator !== 'undefined' && navigator.permissions) {
+        try {
+          const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+          setHasMicPermission(permissionStatus.state === 'granted');
+          permissionStatus.onchange = () => {
+            setHasMicPermission(permissionStatus.state === 'granted');
+          };
+        } catch (error) {
+          console.error('Error checking microphone permission:', error);
+          setHasMicPermission(false);
+        }
       } else {
-        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Could not access the microphone.' });
+         // Fallback for older browsers
+         setHasMicPermission(null);
       }
-      setAppState('initial');
+    };
+    checkMicPermission();
+  }, []);
+
+  const startListening = async () => {
+    if (appState === 'listening') return;
+    
+    if (hasMicPermission === false) {
+        toast({ variant: 'destructive', title: 'Microphone Required', description: 'Please enable microphone access in your browser settings to use voice input.' });
+        return;
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setHasMicPermission(true);
+        const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        mediaRecorderRef.current = recorder;
+        audioChunksRef.current = [];
+
+        recorder.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+              audioChunksRef.current.push(event.data);
+            }
+        };
+
+        recorder.onstop = () => {
+            setAppState('transcribing');
+            if (audioChunksRef.current.length === 0) {
+                console.warn("No audio data recorded.");
+                setAppState('initial');
+                toast({ variant: 'destructive', title: 'Recording Error', description: 'No audio was captured. Please try again.' });
+                return;
+            }
+            const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+            const reader = new FileReader();
+            reader.readAsDataURL(audioBlob);
+            reader.onloadend = () => {
+                const base64Audio = reader.result as string;
+                const formData = new FormData();
+                formData.append('audio', base64Audio);
+                sttAction(formData);
+            };
+            stream.getTracks().forEach(track => track.stop());
+        };
+
+        recorder.start();
+        setAppState('listening');
+    } catch (error) {
+        console.error('Error accessing microphone:', error);
+        let description = 'Could not access the microphone. Please check your browser settings.';
+        if ((error as Error).name === 'NotAllowedError' || (error as Error).name === 'PermissionDeniedError') {
+            description = 'Microphone access was denied. Please enable it in your browser settings to use voice input.';
+        } else if ((error as Error).name === 'NotFoundError') {
+            description = 'No microphone was found. Please connect a microphone and try again.';
+        }
+        toast({ variant: 'destructive', title: 'Microphone Error', description });
+        setHasMicPermission(false);
+        setAppState('initial');
     }
   };
 
@@ -152,6 +193,7 @@ export default function TatttyInterface() {
   }, [refineState, isRefining, toast]);
 
   useEffect(() => {
+    if (isAudioLoading) return;
     if (audioState.error) {
       toast({ variant: 'destructive', title: 'Audio Error', description: audioState.error });
     } else if (audioState.audio) {
@@ -163,7 +205,7 @@ export default function TatttyInterface() {
       newAudio.play();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audioState]);
+  }, [audioState, isAudioLoading]);
 
 
   const onRefine = (formData: FormData) => {
@@ -189,6 +231,17 @@ export default function TatttyInterface() {
       case 'listening':
         return (
           <div className="w-full flex flex-col items-center">
+            {hasMicPermission === false && (
+              <div className="p-4">
+                <Alert variant="destructive">
+                  <Mic className="h-4 w-4" />
+                  <AlertTitle>Microphone Access Denied</AlertTitle>
+                  <AlertDescription>
+                    This app needs microphone access for voice input. Please enable it in your browser's site settings.
+                  </AlertDescription>
+                </Alert>
+              </div>
+            )}
             <CardContent className="pt-6 flex flex-col gap-0 w-full">
               <Textarea
                 name="story"
