@@ -11,6 +11,7 @@ import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import PulsatingOrb from '@/components/pulsating-orb';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
@@ -129,6 +130,7 @@ export default function TatttyInterface() {
     if (story.length >= 50) {
         const formData = new FormData();
         formData.append('story', story);
+        formData.append('tattooStyle', styleKeywords);
         generateAction(formData);
     } else if (story.length > 0) {
         toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
@@ -181,6 +183,7 @@ export default function TatttyInterface() {
     setAnalysis(null);
     setStoryInput('');
     setFinalTranscript('');
+    setStyleKeywords('');
   }
   
   const renderContent = () => {
@@ -200,13 +203,13 @@ export default function TatttyInterface() {
                 className={cn(
                   'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
                   'shadow-primary/20 border-primary/20',
-                  'min-h-[200px] md:min-h-[250px]',
+                  'min-h-[100px]',
                   'text-base md:text-lg'
                 )}
-                placeholder="Tap the orb and tell me your story, or type it here..."
+                placeholder=""
               />
               
-              <div className="flex justify-center items-center my-[-45px] md:my-[-60px] z-10">
+              <div className="flex justify-center items-center my-[-45px] z-10">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
 
@@ -217,10 +220,10 @@ export default function TatttyInterface() {
                 className={cn(
                   'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
                   'shadow-primary/20 border-primary/20',
-                  'min-h-[50px]',
+                  'min-h-[100px]',
                   'text-base md:text-lg'
                 )}
-                placeholder="Style keywords (e.g. dragon, minimalist)..."
+                placeholder=""
               />
             </CardContent>
           </div>
