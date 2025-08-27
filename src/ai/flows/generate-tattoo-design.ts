@@ -15,6 +15,7 @@ const GenerateTattooDesignInputSchema = z.object({
   lifeStory: z
     .string()
     .describe('A detailed description of the user\'s life story.'),
+  styleKeywords: z.string().optional().describe('Optional keywords to influence the tattoo style.'),
 });
 export type GenerateTattooDesignInput = z.infer<typeof GenerateTattooDesignInputSchema>;
 
@@ -61,9 +62,16 @@ const generateTattooDesignFlow = ai.defineFlow(
   async input => {
     const analysisSummary = await analyzeLifeStoryTool({ lifeStory: input.lifeStory });
 
+    const prompt = `Based on the user's life story and the analysis, generate a tattoo design. 
+      Life Story: ${input.lifeStory}. 
+      Analysis Summary: ${analysisSummary}.
+      ${input.styleKeywords ? `Incorporate these styles or keywords: ${input.styleKeywords}.` : ''}
+      Create a tattoo image that represents the user's journey.`;
+
+
     const { media } = await ai.generate({
       model: 'googleai/imagen-4.0-fast-generate-001',
-      prompt: `Based on the user's life story and the analysis, generate a tattoo design. Life Story: ${input.lifeStory}. Analysis Summary: ${analysisSummary}. Create a tattoo image that represents the user's journey.`,
+      prompt: prompt,
     });
 
     return {

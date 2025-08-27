@@ -19,6 +19,7 @@ export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
   const [storyInput, setStoryInput] = useState('');
+  const [styleKeywords, setStyleKeywords] = useState('');
   const [finalTranscript, setFinalTranscript] = useState('');
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   
@@ -63,7 +64,9 @@ export default function TatttyInterface() {
               toast({ variant: 'destructive', title: 'Speech Error', description: `An error occurred: ${event.error}` });
             }
           }
-          setAppState('initial');
+          if (appState === 'listening') {
+              setAppState('initial');
+          }
       };
       
       recognition.onend = () => {
@@ -122,6 +125,7 @@ export default function TatttyInterface() {
   const stopListening = () => {
     if (recognitionRef.current && appState === 'listening') {
       recognitionRef.current.stop();
+      // submitStory is called in onend
     }
   };
   
@@ -129,6 +133,9 @@ export default function TatttyInterface() {
     if (story.length >= 50) {
         const formData = new FormData();
         formData.append('story', story);
+        if (styleKeywords) {
+          formData.append('styleKeywords', styleKeywords);
+        }
         generateAction(formData);
     } else if (story.length > 0) {
         toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
@@ -180,6 +187,7 @@ export default function TatttyInterface() {
     setCurrentImage(null);
     setAnalysis(null);
     setStoryInput('');
+    setStyleKeywords('');
     setFinalTranscript('');
   }
   
@@ -190,25 +198,28 @@ export default function TatttyInterface() {
       case 'initial':
       case 'listening':
         return (
-          <div className="w-full">
-            <CardContent className="pt-6 flex flex-col gap-4">
+          <div className="w-full flex flex-col items-center">
+            <CardContent className="pt-6 flex flex-col gap-0 w-full">
               <Textarea
                 name="story"
                 value={storyInput}
                 readOnly={appState==='listening'}
                 onChange={(e) => setStoryInput(e.target.value)}
-                className={cn(
-                  'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
-                  'shadow-primary/20 border-primary/20',
-                  'min-h-[100px]',
-                  'text-base md:text-lg'
-                )}
+                className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary shadow-primary/20 border-primary/20 min-h-[120px] text-base md:text-lg"
                 placeholder=""
               />
               
               <div className="flex justify-center items-center my-[-45px] z-10">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
+
+               <Textarea
+                name="styleKeywords"
+                value={styleKeywords}
+                onChange={(e) => setStyleKeywords(e.target.value)}
+                className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary shadow-primary/20 border-primary/20 min-h-[120px] text-base md:text-lg"
+                placeholder=""
+              />
             </CardContent>
           </div>
         );

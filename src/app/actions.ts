@@ -8,6 +8,7 @@ import { textToSpeech } from '@/ai/flows/text-to-speech';
 
 const generateSchema = z.object({
   story: z.string().min(50, { message: 'Please share a bit more of your story, at least 50 characters.' }),
+  styleKeywords: z.string().optional(),
 });
 
 const refineSchema = z.object({
@@ -25,6 +26,7 @@ const ttsSchema = z.object({
 export async function handleGenerateTattoo(prevState: any, formData: FormData) {
   const validatedFields = generateSchema.safeParse({
     story: formData.get('story'),
+    styleKeywords: formData.get('styleKeywords'),
   });
 
   if (!validatedFields.success) {
@@ -34,7 +36,10 @@ export async function handleGenerateTattoo(prevState: any, formData: FormData) {
   }
   
   try {
-    const result = await generateTattooDesign({ lifeStory: validatedFields.data.story });
+    const result = await generateTattooDesign({ 
+      lifeStory: validatedFields.data.story,
+      styleKeywords: validatedFields.data.styleKeywords,
+     });
     return {
       image: result.tattooImage,
       analysis: result.analysisSummary,
