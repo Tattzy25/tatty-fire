@@ -127,7 +127,17 @@ export default function TatttyInterface() {
   };
   
   const handleStorySubmit = (formData: FormData) => {
-    generateAction(formData);
+    // Check if manual story has enough content, otherwise use transcribed story
+    const manualStory = formData.get('story') as string;
+    if (manualStory && manualStory.length >= 50) {
+       generateAction(formData);
+    } else if (finalTranscript.length >= 50) {
+      const transcriptFormData = new FormData();
+      transcriptFormData.append('story', finalTranscript);
+      generateAction(transcriptFormData);
+    } else {
+       toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
+    }
   }
   
   useEffect(() => {
@@ -182,12 +192,12 @@ export default function TatttyInterface() {
                 name="story-output"
                 value={transcribedStory}
                 readOnly
-                className="bg-black/50 text-center backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
+                className="bg-black/20 text-center backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
                 rows={4}
                 placeholder="Your transcribed story will appear here..."
               />
               
-              <div className="flex justify-center items-center my-2">
+              <div className="flex justify-center items-center my-0 py-0">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
 
@@ -200,9 +210,16 @@ export default function TatttyInterface() {
                 minLength={50}
                 value={manualStoryInput}
                 onChange={(e) => setManualStoryInput(e.target.value)}
-                className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
+                className="bg-black/20 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
               />
-               <button type="submit" className="hidden" aria-hidden="true">Submit</button>
+               <button type="submit" className="hidden" aria-hidden="true" onClick={(e) => {
+                 // Prevent default form submission if we're going to use the transcript
+                 const manualStory = manualStoryInput;
+                 if (!(manualStory && manualStory.length >= 50) && finalTranscript.length >= 50) {
+                   e.preventDefault();
+                   handleStorySubmit(new FormData());
+                 }
+               }}>Submit</button>
             </CardContent>
           </form>
         );
@@ -225,7 +242,7 @@ export default function TatttyInterface() {
   };
 
   return (
-    <Card className="w-full max-w-2xl shadow-2xl shadow-primary/20 overflow-hidden border-2 border-primary/20 bg-card/80 backdrop-blur-lg relative z-10">
+    <Card className="w-full max-w-2xl shadow-2xl shadow-primary/20 overflow-hidden border-2 border-primary/20 bg-card/80 backdrop-blur-2xl relative z-10">
        <div className="p-2 bg-card-foreground/5 flex justify-center items-center gap-2 text-foreground/80 border-b border-border">
         <Logo className="h-6 w-6 text-primary" />
         <h1 className="text-xl font-bold tracking-wider uppercase">TaTTTy</h1>
