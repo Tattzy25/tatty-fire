@@ -167,7 +167,7 @@ export default function TatttyInterface() {
       case 'listening':
         return (
           <form action={handleStorySubmit} className="w-full">
-            <CardContent className="pt-6 flex flex-col gap-8">
+            <CardContent className="pt-6 flex flex-col gap-4">
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story-output"
