@@ -5,12 +5,11 @@ import { handleGenerateTattoo, handleRefineTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
-import { Mic, MicOff } from 'lucide-react';
+import PulsatingOrb from '@/components/pulsating-orb';
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
@@ -20,6 +19,7 @@ export default function TatttyInterface() {
   const [transcribedStory, setTranscribedStory] = useState('');
   const [manualStoryInput, setManualStoryInput] = useState('');
   const [finalTranscript, setFinalTranscript] = useState('');
+  const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
@@ -71,7 +71,12 @@ export default function TatttyInterface() {
     };
     
     recognition.onend = () => {
-        setAppState('initial');
+        if (appState === 'listening') {
+            setAppState('initial');
+            const formData = new FormData();
+            formData.append('story', finalTranscript);
+            generateAction(formData);
+        }
     };
 
     recognitionRef.current = recognition;
@@ -87,10 +92,7 @@ export default function TatttyInterface() {
 
   const startListening = async () => {
     try {
-      // Request mic permission every time. The browser will only prompt the first time.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // We got permission, we can now stop the track as we don't need it.
-      // The SpeechRecognition API will handle the microphone stream itself.
       stream.getTracks().forEach(track => track.stop());
 
       if (recognitionRef.current) {
@@ -116,9 +118,15 @@ export default function TatttyInterface() {
     }
   };
   
+  const handleMicClick = () => {
+    if (appState === 'listening') {
+      stopListening();
+    } else {
+      startListening();
+    }
+  };
+  
   const handleStorySubmit = (formData: FormData) => {
-    // When submitting manually, we use the content of the manual input field
-    formData.set('story', manualStoryInput);
     generateAction(formData);
   }
   
@@ -169,44 +177,32 @@ export default function TatttyInterface() {
         return (
           <form action={handleStorySubmit} className="w-full">
             <CardContent className="pt-6 flex flex-col gap-2">
-              <div className="grid w-full gap-2 relative">
-                <Textarea
-                  id="story-output"
-                  name="story-output"
-                  value={transcribedStory}
-                  readOnly
-                  className="bg-black/50 text-center backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
-                  rows={4}
-                  placeholder=""
-                />
+              <Textarea
+                id="story-output"
+                name="story-output"
+                value={transcribedStory}
+                readOnly
+                className="bg-black/50 text-center backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
+                rows={4}
+                placeholder="Your transcribed story will appear here..."
+              />
+              
+              <div className="flex justify-center items-center my-2">
+                 <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
 
-              <div className="flex justify-center items-center">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant={appState === 'listening' ? 'destructive' : 'default'}
-                  onClick={appState === 'listening' ? stopListening : startListening}
-                  className="w-20 h-20 rounded-full shadow-lg transition-all duration-300 ease-in-out transform hover:scale-110"
-                  aria-label={appState === 'listening' ? 'Stop recording' : 'Start recording'}
-                >
-                  {appState === 'listening' ? <MicOff className="h-10 w-10" /> : <Mic className="h-10 w-10" />}
-                </Button>
-              </div>
-
-              <div className="grid w-full gap-2 relative">
-                <Textarea
-                  id="story"
-                  name="story"
-                  placeholder=""
-                  rows={4}
-                  required
-                  minLength={50}
-                  value={manualStoryInput}
-                  onChange={(e) => setManualStoryInput(e.target.value)}
-                  className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
-                />
-              </div>
+              <Textarea
+                id="story"
+                name="story"
+                placeholder="Or type your story here..."
+                rows={4}
+                required
+                minLength={50}
+                value={manualStoryInput}
+                onChange={(e) => setManualStoryInput(e.target.value)}
+                className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
+              />
+               <button type="submit" className="hidden" aria-hidden="true">Submit</button>
             </CardContent>
           </form>
         );
@@ -219,6 +215,8 @@ export default function TatttyInterface() {
             onRefine={onRefine}
             isRefining={appState === 'refining'}
             onReset={onReset}
+            onAiSpeakingChange={setIsAiSpeaking}
+            isAiSpeaking={isAiSpeaking}
           />
         );
       default:
@@ -234,6 +232,11 @@ export default function TatttyInterface() {
        </div>
        <div className="relative">
           {renderContent()}
+          {(appState === 'results' || appState === 'refining') && (
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2">
+               <PulsatingOrb isActive={isAiSpeaking} isStatic={true} />
+            </div>
+          )}
        </div>
     </Card>
   );

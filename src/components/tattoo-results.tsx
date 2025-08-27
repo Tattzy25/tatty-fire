@@ -17,6 +17,8 @@ interface TattooResultsProps {
   onRefine: (formData: FormData) => void;
   isRefining: boolean;
   onReset: () => void;
+  onAiSpeakingChange: (isSpeaking: boolean) => void;
+  isAiSpeaking: boolean;
 }
 
 const customizationOptions = {
@@ -26,7 +28,7 @@ const customizationOptions = {
   size: ['Small', 'Medium', 'Large', 'Full Sleeve'],
 };
 
-export default function TattooResults({ image, analysis, onRefine, isRefining, onReset }: TattooResultsProps) {
+export default function TattooResults({ image, analysis, onRefine, isRefining, onReset, onAiSpeakingChange, isAiSpeaking }: TattooResultsProps) {
   const { toast } = useToast();
   const [audioState, audioAction, isAudioLoading] = useActionState(handleTextToSpeech, { error: null, audio: null });
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
@@ -36,14 +38,22 @@ export default function TattooResults({ image, analysis, onRefine, isRefining, o
       toast({ variant: 'destructive', title: 'Audio Error', description: audioState.error });
     } else if (audioState.audio) {
       const newAudio = new Audio(audioState.audio);
+      newAudio.onplay = () => onAiSpeakingChange(true);
+      newAudio.onended = () => onAiSpeakingChange(false);
+      newAudio.onpause = () => onAiSpeakingChange(false);
       setAudio(newAudio);
       newAudio.play();
     }
-  }, [audioState, toast]);
+  }, [audioState, toast, onAiSpeakingChange]);
 
   const handleListen = () => {
     if (audio) {
-      audio.play();
+      if (isAiSpeaking) {
+        audio.pause();
+        audio.currentTime = 0;
+      } else {
+        audio.play();
+      }
     } else {
       const formData = new FormData();
       formData.append('text', analysis);
