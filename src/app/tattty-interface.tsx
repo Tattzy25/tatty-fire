@@ -123,11 +123,11 @@ export default function TatttyInterface() {
                 <Textarea
                   id="story"
                   name="story"
-                  placeholder="Your transcribed story will appear here..."
+                  placeholder=""
                   rows={8}
                   value={story}
                   readOnly
-                  className="bg-background/50 pr-12"
+                  className="bg-background/50"
                 />
               </div>
               <div className="grid w-full gap-2 relative">
