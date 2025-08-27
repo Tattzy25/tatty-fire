@@ -1,15 +1,14 @@
 'use server';
 /**
- * @fileOverview Converts text to speech using Genkit.
+ * @fileOverview Converts text to speech using the Groq API.
  *
  * - textToSpeech - A function that handles the text-to-speech conversion.
  * - TextToSpeechOutput - The return type for the textToSpeech function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-import wav from 'wav';
-import { googleAI } from '@genkit-ai/googleai';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+import Groq from 'groq-sdk';
 
 const TextToSpeechOutputSchema = z.object({
   media: z
@@ -20,32 +19,6 @@ const TextToSpeechOutputSchema = z.object({
 });
 export type TextToSpeechOutput = z.infer<typeof TextToSpeechOutputSchema>;
 
-async function toWav(
-  pcmData: Buffer,
-  channels = 1,
-  rate = 24000,
-  sampleWidth = 2
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const writer = new wav.Writer({
-      channels,
-      sampleRate: rate,
-      bitDepth: sampleWidth * 8,
-    });
-
-    let bufs = [] as any[];
-    writer.on('error', reject);
-    writer.on('data', function (d) {
-      bufs.push(d);
-    });
-    writer.on('end', function () {
-      resolve(Buffer.concat(bufs).toString('base64'));
-    });
-
-    writer.write(pcmData);
-    writer.end();
-  });
-}
 
 export async function textToSpeech(text: string): Promise<TextToSpeechOutput> {
   return textToSpeechFlow(text);
@@ -58,27 +31,22 @@ const textToSpeechFlow = ai.defineFlow(
     outputSchema: TextToSpeechOutputSchema,
   },
   async (query) => {
-    const { media } = await ai.generate({
-      model: googleAI.model('gemini-2.5-flash-preview-tts'),
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Algenib' },
-          },
-        },
-      },
-      prompt: query,
+    const groq = new Groq({
+        apiKey: process.env.GROQ_API_KEY,
     });
-    if (!media) {
-      throw new Error('no media returned');
-    }
-    const audioBuffer = Buffer.from(
-      media.url.substring(media.url.indexOf(',') + 1),
-      'base64'
-    );
+    
+    const response = await groq.audio.speech.create({
+        model: "playai-tts",
+        voice: "Cheyenne-PlayAI",
+        input: query,
+        response_format: "wav"
+    });
+
+    const audioBuffer = Buffer.from(await response.arrayBuffer());
+    const base64Audio = audioBuffer.toString('base64');
+    
     return {
-      media: 'data:audio/wav;base64,' + (await toWav(audioBuffer)),
+      media: `data:audio/wav;base64,${base64Audio}`,
     };
   }
 );
