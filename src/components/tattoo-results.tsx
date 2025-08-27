@@ -1,16 +1,15 @@
 'use client';
 
 import Image from 'next/image';
-import { useFormState } from 'react-dom';
+import { useActionState, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Download, Edit, RefreshCw, Sparkles, BookOpen } from 'lucide-react';
-import { handleRefineTattoo } from '@/app/actions';
-import { Form, FormControl, FormField, FormItem, FormLabel } from './ui/form';
-import { useForm } from 'react-hook-form';
+import { Download, Edit, RefreshCw, Sparkles, BookOpen, Volume2, Loader } from 'lucide-react';
+import { handleTextToSpeech } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
 
 interface TattooResultsProps {
   image: string;
@@ -28,6 +27,29 @@ const customizationOptions = {
 };
 
 export default function TattooResults({ image, analysis, onRefine, isRefining, onReset }: TattooResultsProps) {
+  const { toast } = useToast();
+  const [audioState, audioAction, isAudioLoading] = useActionState(handleTextToSpeech, { error: null, audio: null });
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (audioState.error) {
+      toast({ variant: 'destructive', title: 'Audio Error', description: audioState.error });
+    } else if (audioState.audio) {
+      const newAudio = new Audio(audioState.audio);
+      setAudio(newAudio);
+      newAudio.play();
+    }
+  }, [audioState, toast]);
+
+  const handleListen = () => {
+    if (audio) {
+      audio.play();
+    } else {
+      const formData = new FormData();
+      formData.append('text', analysis);
+      audioAction(formData);
+    }
+  };
   
   const handleDownload = () => {
     const link = document.createElement('a');
@@ -58,9 +80,15 @@ export default function TattooResults({ image, analysis, onRefine, isRefining, o
               </CardTitle>
             </CardHeader>
             <Card className="bg-card/50">
-              <CardHeader className="flex-row gap-3 space-y-0 items-center">
-                 <BookOpen className="w-6 h-6 text-accent"/>
-                 <CardTitle className="text-lg">Design Analysis</CardTitle>
+              <CardHeader className="flex-row gap-3 space-y-0 items-center justify-between">
+                 <div className="flex items-center gap-3">
+                    <BookOpen className="w-6 h-6 text-accent"/>
+                    <CardTitle className="text-lg">Design Analysis</CardTitle>
+                 </div>
+                 <Button onClick={handleListen} variant="ghost" size="icon" disabled={isAudioLoading}>
+                    {isAudioLoading ? <Loader className="h-5 w-5 animate-spin" /> : <Volume2 className="h-5 w-5" />}
+                    <span className="sr-only">Listen to analysis</span>
+                 </Button>
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground">{analysis}</p>

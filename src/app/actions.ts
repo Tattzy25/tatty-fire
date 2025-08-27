@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import { generateTattooDesign } from '@/ai/flows/generate-tattoo-design';
 import { refineTattooImage } from '@/ai/flows/refine-tattoo-image';
+import { textToSpeech } from '@/ai/flows/text-to-speech';
+
 
 const generateSchema = z.object({
   story: z.string().min(50, { message: 'Please share a bit more of your story, at least 50 characters.' }),
@@ -14,6 +16,10 @@ const refineSchema = z.object({
   style: z.string(),
   color: z.string(),
   size: z.string(),
+});
+
+const ttsSchema = z.object({
+  text: z.string(),
 });
 
 export async function handleGenerateTattoo(prevState: any, formData: FormData) {
@@ -60,5 +66,25 @@ export async function handleRefineTattoo(prevState: any, formData: FormData) {
   } catch (e) {
     console.error(e);
     return { error: 'Failed to refine tattoo. Please try again.' };
+  }
+}
+
+export async function handleTextToSpeech(prevState: any, formData: FormData) {
+  const validatedFields = ttsSchema.safeParse({
+    text: formData.get('text'),
+  });
+
+  if (!validatedFields.success) {
+    return {
+      error: 'Invalid text for speech synthesis.',
+    };
+  }
+
+  try {
+    const result = await textToSpeech(validatedFields.data.text);
+    return { audio: result.media };
+  } catch (e) {
+    console.error(e);
+    return { error: 'Failed to generate audio. Please try again.' };
   }
 }

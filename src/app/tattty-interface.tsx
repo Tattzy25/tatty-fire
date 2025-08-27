@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState, useActionState } from 'react';
-import Image from 'next/image';
+import { useEffect, useState, useActionState, useRef } from 'react';
 import { handleGenerateTattoo, handleRefineTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
@@ -12,24 +11,26 @@ import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
-import { Sparkles, Bot } from 'lucide-react';
+import { Sparkles, Bot, Mic, Waves } from 'lucide-react';
 
-type AppState = 'initial' | 'loading' | 'results' | 'refining';
+type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
 export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
+  const [story, setStory] = useState('');
 
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
 
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
+  
+  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
-    if (isGenerating) {
-      setAppState('loading');
-    } else if (generateState.error) {
+    if (isGenerating) setAppState('loading');
+    else if (generateState.error) {
       toast({ variant: 'destructive', title: 'Error', description: generateState.error });
       setAppState('initial');
     } else if (generateState.image && generateState.analysis) {
@@ -40,9 +41,8 @@ export default function TatttyInterface() {
   }, [generateState, isGenerating, toast]);
   
   useEffect(() => {
-    if (isRefining) {
-        setAppState('refining');
-    } else if (refineState.error) {
+    if (isRefining) setAppState('refining');
+    else if (refineState.error) {
       toast({ variant: 'destructive', title: 'Error', description: refineState.error });
       setAppState('results');
     } else if (refineState.image) {
@@ -51,6 +51,42 @@ export default function TatttyInterface() {
     }
   }, [refineState, isRefining, toast]);
 
+  const handleMicClick = () => {
+    if (appState === 'listening') {
+      recognitionRef.current?.stop();
+      setAppState('initial');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast({ variant: 'destructive', title: 'Error', description: "Your browser doesn't support Speech Recognition." });
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => setAppState('listening');
+    recognition.onend = () => setAppState('initial');
+    recognition.onerror = (event) => {
+      toast({ variant: 'destructive', title: 'Speech Error', description: event.error });
+      setAppState('initial');
+    };
+    
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map(result => result[0])
+        .map(result => result.transcript)
+        .join('');
+      setStory(transcript);
+    };
+
+    recognition.start();
+    recognitionRef.current = recognition;
+  };
 
   const onRefine = (formData: FormData) => {
     if (!currentImage) return;
@@ -62,12 +98,60 @@ export default function TatttyInterface() {
     setAppState('initial');
     setCurrentImage(null);
     setAnalysis(null);
+    setStory('');
   }
 
   const renderContent = () => {
     switch (appState) {
       case 'loading':
         return <LoadingAnimation />;
+      case 'listening':
+      case 'initial':
+        return (
+          <form action={generateAction} className="w-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-2xl font-bold">
+                <Bot className="text-primary" /> TaTTTy is listening...
+              </CardTitle>
+              <CardDescription>
+                Share your story, a memory, or an emotion. Your words will become a unique tattoo design.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid w-full gap-2 relative">
+                <Label htmlFor="story">Your Story</Label>
+                <Textarea
+                  id="story"
+                  name="story"
+                  placeholder="Click the mic to speak or type your story here..."
+                  rows={8}
+                  required
+                  minLength={50}
+                  value={story}
+                  onChange={(e) => setStory(e.target.value)}
+                  className="bg-background/50 pr-12"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={handleMicClick}
+                  className="absolute bottom-3 right-3 text-foreground/70 hover:text-primary hover:bg-primary/10"
+                >
+                  {appState === 'listening' ? <Waves className="h-5 w-5 text-primary animate-pulse" /> : <Mic className="h-5 w-5" />}
+                  <span className="sr-only">Record your story</span>
+                </Button>
+              </div>
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+              <Button type="submit" disabled={isGenerating || story.length < 50} className="w-full">
+                <Sparkles className="mr-2 h-4 w-4" />
+                {isGenerating ? 'Generating...' : 'Generate My Tattoo'}
+              </Button>
+               {appState === 'listening' && <p className="text-sm text-primary animate-pulse">Listening...</p>}
+            </CardFooter>
+          </form>
+        );
       case 'refining':
       case 'results':
         return (
@@ -79,48 +163,16 @@ export default function TatttyInterface() {
             onReset={onReset}
           />
         );
-      case 'initial':
       default:
-        return (
-          <form action={generateAction} className="w-full">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-2xl font-bold">
-                <Bot className="text-primary" /> TaTTTy is listening...
-              </CardTitle>
-              <CardDescription>
-                Share your life story, a cherished memory, or a powerful emotion. I&apos;ll transform your words into a unique tattoo design that tells your tale.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid w-full gap-2">
-                <Label htmlFor="story">Your Story</Label>
-                <Textarea
-                  id="story"
-                  name="story"
-                  placeholder="Tell me about a journey, a struggle, a triumph... What story do you want your ink to tell?"
-                  rows={8}
-                  required
-                  minLength={50}
-                  className="bg-background/50"
-                />
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button type="submit" disabled={isGenerating} className="w-full">
-                <Sparkles className="mr-2 h-4 w-4" />
-                {isGenerating ? 'Generating...' : 'Generate My Tattoo'}
-              </Button>
-            </CardFooter>
-          </form>
-        );
+        return null;
     }
   };
 
   return (
-    <Card className="w-full max-w-2xl shadow-2xl shadow-primary/10 overflow-hidden">
-       <div className="p-2 bg-card-foreground/5 flex justify-center items-center gap-2 text-foreground/80">
+    <Card className="w-full max-w-2xl shadow-2xl shadow-primary/20 overflow-hidden border-2 border-primary/20 bg-card/80 backdrop-blur-lg relative z-10">
+       <div className="p-2 bg-card-foreground/5 flex justify-center items-center gap-2 text-foreground/80 border-b border-border">
         <Logo className="h-6 w-6 text-primary" />
-        <h1 className="text-xl font-bold tracking-wider">TaTTTy</h1>
+        <h1 className="text-xl font-bold tracking-wider uppercase">TaTTTy</h1>
        </div>
        <div className="relative">
           {renderContent()}
