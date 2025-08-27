@@ -10,6 +10,7 @@ import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import PulsatingOrb from '@/components/pulsating-orb';
+import { cn } from '@/lib/utils';
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
@@ -192,8 +193,8 @@ export default function TatttyInterface() {
                 name="story-output"
                 value={transcribedStory}
                 readOnly
-                className="bg-black/20 text-center backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
-                rows={4}
+                className={cn("bg-black/70 text-center backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary", "shadow-primary/30 border-primary/20")}
+                rows={5}
                 placeholder="Your transcribed story will appear here..."
               />
               
@@ -205,12 +206,12 @@ export default function TatttyInterface() {
                 id="story"
                 name="story"
                 placeholder="Or type your story here..."
-                rows={4}
+                rows={5}
                 required
                 minLength={50}
                 value={manualStoryInput}
                 onChange={(e) => setManualStoryInput(e.target.value)}
-                className="bg-black/20 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
+                className={cn("bg-black/70 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary", "shadow-primary/30 border-primary/20")}
               />
                <button type="submit" className="hidden" aria-hidden="true" onClick={(e) => {
                  // Prevent default form submission if we're going to use the transcript
