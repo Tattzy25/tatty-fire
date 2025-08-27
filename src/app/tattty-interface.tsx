@@ -19,6 +19,7 @@ export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
   const [story, setStory] = useState('');
+  const [story2, setStory2] = useState('');
 
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
@@ -117,7 +118,7 @@ export default function TatttyInterface() {
       case 'initial':
         return (
           <form action={generateAction} className="w-full">
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 flex flex-col gap-8">
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story"
@@ -141,8 +142,31 @@ export default function TatttyInterface() {
                   <span className="sr-only">Record your story</span>
                 </Button>
               </div>
+              <div className="grid w-full gap-2 relative">
+                <Textarea
+                  id="story2"
+                  name="story2"
+                  placeholder="Click the mic to speak or type your story here..."
+                  rows={8}
+                  required
+                  minLength={50}
+                  value={story2}
+                  onChange={(e) => setStory2(e.target.value)}
+                  className="bg-background/50 pr-12"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={handleMicClick}
+                  className="absolute bottom-3 right-3 text-foreground/70 hover:text-primary hover:bg-primary/10"
+                >
+                  {appState === 'listening' ? <Waves className="h-5 w-5 text-primary animate-pulse" /> : <Mic className="h-5 w-5" />}
+                  <span className="sr-only">Record your story</span>
+                </Button>
+              </div>
             </CardContent>
-            <CardFooter className="flex-col gap-4">
+            <CardFooter className="flex-col gap-4 pt-6">
                {appState === 'listening' && <p className="text-sm text-primary animate-pulse">Listening...</p>}
             </CardFooter>
           </form>
