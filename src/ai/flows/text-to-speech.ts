@@ -10,6 +10,8 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import Groq from 'groq-sdk';
 
+const TextToSpeechInputSchema = z.string();
+
 const TextToSpeechOutputSchema = z.object({
   media: z
     .string()
@@ -27,7 +29,7 @@ export async function textToSpeech(text: string): Promise<TextToSpeechOutput> {
 const textToSpeechFlow = ai.defineFlow(
   {
     name: 'textToSpeechFlow',
-    inputSchema: z.string(),
+    inputSchema: TextToSpeechInputSchema,
     outputSchema: TextToSpeechOutputSchema,
   },
   async (query) => {

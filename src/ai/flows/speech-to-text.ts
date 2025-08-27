@@ -8,9 +8,8 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import Groq from 'groq-sdk';
-import { Readable } from 'stream';
 
 const SpeechToTextInputSchema = z.object({
     audioDataUri: z.string().describe("The audio data as a data URI. Expected format: 'data:audio/webm;base64,<encoded_data>'."),
@@ -38,17 +37,17 @@ const speechToTextFlow = ai.defineFlow(
             apiKey: process.env.GROQ_API_KEY,
         });
 
-        const buffer = Buffer.from(input.audioDataUri.split(',')[1], 'base64');
-        const readable = new Readable();
-        readable._read = () => {}; 
-        readable.push(buffer);
-        readable.push(null); 
+        const audioResponse = await fetch(input.audioDataUri);
+        const audioBlob = await audioResponse.blob();
 
         const transcription = await groq.audio.transcriptions.create({
             file: {
                 // @ts-ignore
-                readable,
-                name: 'audio.webm'
+                [Symbol.toStringTag]: 'File',
+                size: audioBlob.size,
+                type: audioBlob.type,
+                name: 'audio.webm',
+                stream: () => audioBlob.stream(),
             },
             model: "whisper-large-v3-turbo",
             response_format: "verbose_json",
