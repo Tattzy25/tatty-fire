@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useActionState, useRef } from 'react';
@@ -12,6 +11,8 @@ import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import { Mic, MicOff } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
@@ -27,29 +28,30 @@ export default function TatttyInterface() {
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
 
+  const [hasMicPermission, setHasMicPermission] = useState(false);
   const recognitionRef = useRef<any>(null);
 
-  const startListening = () => {
-    if (recognitionRef.current) {
-      setAppState('listening');
-      recognitionRef.current.start();
-    }
-  };
-
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      setAppState('initial');
-      recognitionRef.current.stop();
-    }
-  };
-  
-  const handleStorySubmit = (formData: FormData) => {
-    stopListening();
-    generateAction(formData);
-  }
+  useEffect(() => {
+    const getMicPermission = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setHasMicPermission(true);
+        stream.getTracks().forEach(track => track.stop()); // We don't need to keep the stream open
+      } catch (error) {
+        console.error('Error accessing microphone:', error);
+        setHasMicPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Microphone Access Denied',
+          description: 'Please enable microphone permissions in your browser settings to use voice input.',
+        });
+      }
+    };
+    getMicPermission();
+  }, [toast]);
   
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && hasMicPermission) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
@@ -74,7 +76,9 @@ export default function TatttyInterface() {
 
         recognition.onerror = (event) => {
             console.error('Speech recognition error', event.error);
-            toast({ variant: 'destructive', title: 'Speech Error', description: 'Could not start speech recognition. Please check your microphone permissions.' });
+            if (event.error !== 'no-speech') {
+              toast({ variant: 'destructive', title: 'Speech Error', description: 'Could not start speech recognition. Please check your microphone permissions.' });
+            }
             setAppState('initial');
         };
         
@@ -91,6 +95,7 @@ export default function TatttyInterface() {
         recognitionRef.current = recognition;
       } else {
         console.warn('Speech recognition not supported in this browser.');
+        toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported in this browser.' });
       }
     }
     
@@ -100,8 +105,28 @@ export default function TatttyInterface() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalTranscript, toast, story]);
+  }, [finalTranscript, toast, story, hasMicPermission]);
 
+
+  const startListening = () => {
+    if (recognitionRef.current) {
+      setAppState('listening');
+      recognitionRef.current.start();
+    }
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current) {
+      setAppState('initial');
+      recognitionRef.current.stop();
+    }
+  };
+  
+  const handleStorySubmit = (formData: FormData) => {
+    stopListening();
+    generateAction(formData);
+  }
+  
   useEffect(() => {
     if (isGenerating) setAppState('loading');
     else if (generateState.error) {
@@ -147,7 +172,7 @@ export default function TatttyInterface() {
       case 'listening':
         return (
           <form action={handleStorySubmit} className="w-full">
-            <CardContent className="pt-6 flex flex-col">
+            <CardContent className="pt-6 flex flex-col gap-8">
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story-output"
@@ -160,7 +185,16 @@ export default function TatttyInterface() {
                 />
               </div>
 
-              <div className="flex justify-center items-center py-4">
+              {!hasMicPermission && (
+                  <Alert variant="destructive">
+                    <AlertTitle>Microphone Access Required</AlertTitle>
+                    <AlertDescription>
+                      Please allow microphone access in your browser settings to use voice input.
+                    </AlertDescription>
+                  </Alert>
+              )}
+
+              <div className="flex justify-center items-center">
                 <Button
                   type="button"
                   size="icon"
@@ -168,6 +202,7 @@ export default function TatttyInterface() {
                   onClick={appState === 'listening' ? stopListening : startListening}
                   className="w-20 h-20 rounded-full shadow-lg transition-all duration-300 ease-in-out transform hover:scale-110"
                   aria-label={appState === 'listening' ? 'Stop recording' : 'Start recording'}
+                  disabled={!hasMicPermission}
                 >
                   {appState === 'listening' ? <MicOff className="h-10 w-10" /> : <Mic className="h-10 w-10" />}
                 </Button>
