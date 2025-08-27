@@ -11,6 +11,7 @@ import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import PulsatingOrb from '@/components/pulsating-orb';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
@@ -69,9 +70,14 @@ export default function TatttyInterface() {
       recognition.onend = () => {
           if (appState === 'listening') {
               setAppState('initial');
-              const formData = new FormData();
-              formData.append('story', finalTranscript);
-              generateAction(formData);
+              const storyToSubmit = finalTranscript.trim();
+              if (storyToSubmit.length >= 50) {
+                const formData = new FormData();
+                formData.append('story', storyToSubmit);
+                generateAction(formData);
+              } else if (storyToSubmit.length > 0) {
+                toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
+              }
           }
       };
   
@@ -87,7 +93,7 @@ export default function TatttyInterface() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalTranscript]);
+  }, [finalTranscript, appState]);
 
 
   const startListening = async () => {
@@ -118,9 +124,9 @@ export default function TatttyInterface() {
   };
 
   const stopListening = () => {
-    if (recognitionRef.current) {
+    if (recognitionRef.current && appState === 'listening') {
       recognitionRef.current.stop();
-      setAppState('initial');
+      // onend will handle the state change and submission
     }
   };
   
@@ -132,16 +138,15 @@ export default function TatttyInterface() {
     }
   };
   
-  const handleStorySubmit = (formData: FormData) => {
+  const handleStorySubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
     const manualStory = formData.get('story') as string;
-    const storyToSubmit = (manualStory && manualStory.length >= 50) ? manualStory : finalTranscript;
     
-    if (storyToSubmit.length >= 50) {
-      const submissionFormData = new FormData();
-      submissionFormData.append('story', storyToSubmit);
-      generateAction(submissionFormData);
+    if (manualStory.length >= 50) {
+      generateAction(formData);
     } else {
-       toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
+       toast({ variant: 'destructive', title: 'Story too short', description: 'Please type a story of at least 50 characters.' });
     }
   }
   
@@ -190,40 +195,48 @@ export default function TatttyInterface() {
       case 'initial':
       case 'listening':
         return (
-          <form action={handleStorySubmit} className="w-full">
-            <CardContent className="pt-6 flex flex-col gap-0">
+          <form onSubmit={handleStorySubmit} className="w-full">
+            <CardContent className="pt-6 flex flex-col gap-4">
               <Textarea
-                id="story-output"
                 name="story-output"
-                value={transcribedStory}
-                readOnly
+                value={transcribedStory || manualStoryInput}
+                readOnly={appState==='listening'}
+                onChange={(e) => {
+                    setManualStoryInput(e.target.value)
+                    if(transcribedStory) setTranscribedStory('');
+                }}
                 className={cn(
-                  'bg-black/30 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
-                  'shadow-primary/20 border-primary/20'
+                  'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
+                  'shadow-primary/20 border-primary/20',
+                  'min-h-[120px] md:min-h-[100px]',
+                  'text-base md:text-sm'
                 )}
-                rows={5}
                 placeholder="Your transcribed story will appear here..."
               />
               
-              <div className="flex justify-center items-center my-[-40px] z-10">
+              <div className="flex justify-center items-center my-[-25px] md:my-[-40px] z-10">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
 
               <Textarea
-                id="story"
                 name="story"
-                placeholder="Or type your story here..."
+                placeholder="Or type your story here (50 characters min)..."
                 rows={5}
-                required
-                minLength={50}
                 value={manualStoryInput}
-                onChange={(e) => setManualStoryInput(e.target.value)}
+                onChange={(e) => {
+                    setManualStoryInput(e.target.value);
+                    if(transcribedStory) setTranscribedStory('');
+                }}
                 className={cn(
-                  'bg-black/30 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
-                  'shadow-primary/20 border-primary/20'
+                  'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
+                  'shadow-primary/20 border-primary/20',
+                  'min-h-[120px] md:min-h-[100px]',
+                  'text-base md:text-sm'
                 )}
               />
-               <button type="submit" className="hidden" aria-hidden="true">Submit</button>
+              <Button type="submit" disabled={isGenerating} className="w-full md:w-auto md:self-end">
+                Generate Tattoo
+              </Button>
             </CardContent>
           </form>
         );
