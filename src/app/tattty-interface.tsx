@@ -20,10 +20,8 @@ export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
 
-  const [generateState, generateAction] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
-  const [refineState, refineAction] = useActionState(handleRefineTattoo, { error: null, image: null });
-
-  const [isPending, startTransition] = useTransition();
+  const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
+  const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
 
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
@@ -51,13 +49,16 @@ export default function TatttyInterface() {
     }
   }, [refineState, toast]);
 
+  const onGenerate = (formData: FormData) => {
+    setAppState('loading');
+    generateAction(formData);
+  };
+
   const onRefine = (formData: FormData) => {
     if (!currentImage) return;
     formData.append('initialImage', currentImage);
     setAppState('refining');
-    startTransition(() => {
-       refineAction(formData);
-    });
+    refineAction(formData);
   };
 
   const onReset = () => {
@@ -84,7 +85,7 @@ export default function TatttyInterface() {
       case 'initial':
       default:
         return (
-          <form action={(formData) => { setAppState('loading'); startTransition(() => generateAction(formData)); }} className="w-full">
+          <form action={onGenerate} className="w-full">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-2xl font-bold">
                 <Bot className="text-primary" /> TaTTTy is listening...
@@ -108,7 +109,7 @@ export default function TatttyInterface() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" disabled={isPending} className="w-full">
+              <Button type="submit" disabled={isGenerating} className="w-full">
                 <Sparkles className="mr-2 h-4 w-4" />
                 Generate My Tattoo
               </Button>
