@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useActionState, useRef } from 'react';
-import { handleGenerateTattoo } from './actions';
+import { handleGenerateTattoo, handleRefineTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,8 +11,6 @@ import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import { Mic, MicOff } from 'lucide-react';
-import { handleRefineTattoo } from './actions';
-
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 
