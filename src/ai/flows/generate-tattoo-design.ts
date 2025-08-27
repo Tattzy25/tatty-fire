@@ -10,17 +10,11 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import wav from 'wav';
 
 const GenerateTattooDesignInputSchema = z.object({
   lifeStory: z
     .string()
     .describe('A detailed description of the user\'s life story.'),
-  tattooStyle: z.string().optional().describe('The desired style of the tattoo.'),
-  tattooPlacement: z
-    .string()
-    .optional()
-    .describe('The desired placement of the tattoo on the body.'),
 });
 export type GenerateTattooDesignInput = z.infer<typeof GenerateTattooDesignInputSchema>;
 
@@ -58,23 +52,6 @@ ${input.lifeStory}`,
   return text;
 });
 
-const generateTattooImagePrompt = ai.definePrompt({
-  name: 'generateTattooImagePrompt',
-  input: {schema: GenerateTattooDesignInputSchema},
-  output: {schema: GenerateTattooDesignOutputSchema},
-  tools: [analyzeLifeStoryTool],
-  prompt: `Based on the user's life story and the analysis, generate a tattoo design.
-
-Life Story: {{{lifeStory}}}
-Tattoo Style: {{{tattooStyle}}}
-Tattoo Placement: {{{tattooPlacement}}}
-
-Analysis Summary: {{await tools.analyzeLifeStory({lifeStory: lifeStory})}}
-
-Create a tattoo image that represents the user's journey. Return the image as a data URI.
-`,
-});
-
 const generateTattooDesignFlow = ai.defineFlow(
   {
     name: 'generateTattooDesignFlow',
@@ -86,7 +63,7 @@ const generateTattooDesignFlow = ai.defineFlow(
 
     const { media } = await ai.generate({
       model: 'googleai/imagen-4.0-fast-generate-001',
-      prompt: `Based on the user's life story and the analysis, generate a tattoo design. Life Story: ${input.lifeStory}. Tattoo Style: ${input.tattooStyle}. Tattoo Placement: ${input.tattooPlacement}. Analysis Summary: ${analysisSummary}. Create a tattoo image that represents the user's journey.`,
+      prompt: `Based on the user's life story and the analysis, generate a tattoo design. Life Story: ${input.lifeStory}. Analysis Summary: ${analysisSummary}. Create a tattoo image that represents the user's journey.`,
     });
 
     return {

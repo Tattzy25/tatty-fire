@@ -15,7 +15,7 @@ const RefineTattooImageInputSchema = z.object({
   initialImage: z
     .string()
     .describe(
-      'The initial tattoo image as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' // Corrected typo here
+      'The initial tattoo image as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.'
     ),
   placement: z.string().describe('The desired placement of the tattoo on the body.'),
   style: z.string().describe('The desired style of the tattoo (e.g., minimalist, traditional).'),
@@ -28,7 +28,7 @@ const RefineTattooImageOutputSchema = z.object({
   refinedImage: z
     .string()
     .describe(
-      'The refined tattoo image as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' // Corrected typo here
+      'The refined tattoo image as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.'
     ),
 });
 export type RefineTattooImageOutput = z.infer<typeof RefineTattooImageOutputSchema>;
@@ -37,29 +37,30 @@ export async function refineTattooImage(input: RefineTattooImageInput): Promise<
   return refineTattooImageFlow(input);
 }
 
-const refineTattooImagePrompt = ai.definePrompt({
-  name: 'refineTattooImagePrompt',
-  input: {schema: RefineTattooImageInputSchema},
-  output: {schema: RefineTattooImageOutputSchema},
-  prompt: `Refine the given tattoo image based on the following specifications:
-
-  Original Image: {{media url=initialImage}}
-  Placement: {{{placement}}}
-  Style: {{{style}}}
-  Color: {{{color}}}
-  Size: {{{size}}}
-
-  Generate a new image that incorporates these refinements. The output should be a data URI representing the refined tattoo image.`,
-});
-
 const refineTattooImageFlow = ai.defineFlow(
   {
     name: 'refineTattooImageFlow',
     inputSchema: RefineTattooImageInputSchema,
     outputSchema: RefineTattooImageOutputSchema,
   },
-  async input => {
-    const {output} = await refineTattooImagePrompt(input);
-    return output!;
+  async (input) => {
+    const { media } = await ai.generate({
+      model: 'googleai/gemini-2.0-flash-preview-image-generation',
+      prompt: [
+        { media: { url: input.initialImage } },
+        { text: `Refine the given tattoo image based on the following specifications: Placement: ${input.placement}, Style: ${input.style}, Color: ${input.color}, Size: ${input.size}. Generate a new image that incorporates these refinements.` },
+      ],
+       config: {
+        responseModalities: ['TEXT', 'IMAGE'],
+      },
+    });
+    
+    if (!media.url) {
+        throw new Error("The AI failed to generate a refined image.");
+    }
+    
+    return {
+      refinedImage: media.url
+    };
   }
 );

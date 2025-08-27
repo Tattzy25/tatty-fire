@@ -19,7 +19,6 @@ export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
   const [storyInput, setStoryInput] = useState('');
-  const [styleKeywords, setStyleKeywords] = useState('');
   const [finalTranscript, setFinalTranscript] = useState('');
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   
@@ -130,7 +129,6 @@ export default function TatttyInterface() {
     if (story.length >= 50) {
         const formData = new FormData();
         formData.append('story', story);
-        formData.append('tattooStyle', styleKeywords);
         generateAction(formData);
     } else if (story.length > 0) {
         toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
@@ -183,7 +181,6 @@ export default function TatttyInterface() {
     setAnalysis(null);
     setStoryInput('');
     setFinalTranscript('');
-    setStyleKeywords('');
   }
   
   const renderContent = () => {
@@ -212,19 +209,6 @@ export default function TatttyInterface() {
               <div className="flex justify-center items-center my-[-45px] z-10">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
-
-               <Textarea
-                name="styleKeywords"
-                value={styleKeywords}
-                onChange={(e) => setStyleKeywords(e.target.value)}
-                className={cn(
-                  'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
-                  'shadow-primary/20 border-primary/20',
-                  'min-h-[100px]',
-                  'text-base md:text-lg'
-                )}
-                placeholder=""
-              />
             </CardContent>
           </div>
         );
