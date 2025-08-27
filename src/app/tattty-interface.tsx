@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition, useActionState } from 'react';
+import { useEffect, useState, useActionState } from 'react';
 import Image from 'next/image';
 import { handleGenerateTattoo, handleRefineTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
@@ -27,37 +27,34 @@ export default function TatttyInterface() {
   const [analysis, setAnalysis] = useState<string | null>(null);
 
   useEffect(() => {
-    if (generateState.error) {
+    if (isGenerating) {
+      setAppState('loading');
+    } else if (generateState.error) {
       toast({ variant: 'destructive', title: 'Error', description: generateState.error });
       setAppState('initial');
-    }
-    if (generateState.image && generateState.analysis) {
+    } else if (generateState.image && generateState.analysis) {
       setCurrentImage(generateState.image);
       setAnalysis(generateState.analysis);
       setAppState('results');
     }
-  }, [generateState, toast]);
+  }, [generateState, isGenerating, toast]);
   
   useEffect(() => {
-    if (refineState.error) {
+    if (isRefining) {
+        setAppState('refining');
+    } else if (refineState.error) {
       toast({ variant: 'destructive', title: 'Error', description: refineState.error });
       setAppState('results');
-    }
-    if (refineState.image) {
+    } else if (refineState.image) {
       setCurrentImage(refineState.image);
       setAppState('results');
     }
-  }, [refineState, toast]);
+  }, [refineState, isRefining, toast]);
 
-  const onGenerate = (formData: FormData) => {
-    setAppState('loading');
-    generateAction(formData);
-  };
 
   const onRefine = (formData: FormData) => {
     if (!currentImage) return;
     formData.append('initialImage', currentImage);
-    setAppState('refining');
     refineAction(formData);
   };
 
@@ -85,7 +82,7 @@ export default function TatttyInterface() {
       case 'initial':
       default:
         return (
-          <form action={onGenerate} className="w-full">
+          <form action={generateAction} className="w-full">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-2xl font-bold">
                 <Bot className="text-primary" /> TaTTTy is listening...
@@ -111,7 +108,7 @@ export default function TatttyInterface() {
             <CardFooter>
               <Button type="submit" disabled={isGenerating} className="w-full">
                 <Sparkles className="mr-2 h-4 w-4" />
-                Generate My Tattoo
+                {isGenerating ? 'Generating...' : 'Generate My Tattoo'}
               </Button>
             </CardFooter>
           </form>
