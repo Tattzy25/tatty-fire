@@ -83,6 +83,8 @@ export default function TatttyInterface() {
               const formData = new FormData();
               formData.append('story', story);
               handleStorySubmit(formData);
+          } else {
+            setAppState('initial');
           }
         };
 
@@ -97,7 +99,8 @@ export default function TatttyInterface() {
         recognitionRef.current.stop();
       }
     };
-  }, [appState, finalTranscript, toast, story]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalTranscript, toast, story]);
 
   useEffect(() => {
     if (isGenerating) setAppState('loading');
@@ -144,7 +147,7 @@ export default function TatttyInterface() {
       case 'listening':
         return (
           <form action={handleStorySubmit} className="w-full">
-            <CardContent className="pt-6 flex flex-col gap-8">
+            <CardContent className="pt-6 flex flex-col">
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story-output"
@@ -152,16 +155,30 @@ export default function TatttyInterface() {
                   value={story}
                   readOnly
                   className="bg-background/50 pr-12"
-                  rows={8}
+                  rows={4}
                   placeholder=""
                 />
               </div>
+
+              <div className="flex justify-center items-center py-4">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant={appState === 'listening' ? 'destructive' : 'default'}
+                  onClick={appState === 'listening' ? stopListening : startListening}
+                  className="w-20 h-20 rounded-full shadow-lg transition-all duration-300 ease-in-out transform hover:scale-110"
+                  aria-label={appState === 'listening' ? 'Stop recording' : 'Start recording'}
+                >
+                  {appState === 'listening' ? <MicOff className="h-10 w-10" /> : <Mic className="h-10 w-10" />}
+                </Button>
+              </div>
+
               <div className="grid w-full gap-2 relative">
                 <Textarea
                   id="story"
                   name="story"
                   placeholder=""
-                  rows={8}
+                  rows={4}
                   required
                   minLength={50}
                   value={story}
