@@ -18,6 +18,7 @@ export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
   const [storyInput, setStoryInput] = useState('');
+  const [styleKeywords, setStyleKeywords] = useState('');
   const [finalTranscript, setFinalTranscript] = useState('');
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   
@@ -93,6 +94,13 @@ export default function TatttyInterface() {
         return;
     }
     try {
+      // Check for permission first, without immediately triggering the request
+      const permissions = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+      if (permissions.state === 'denied') {
+        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
+        return;
+      }
+      
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(track => track.stop());
 
@@ -198,9 +206,22 @@ export default function TatttyInterface() {
                 placeholder="Tap the orb and tell me your story, or type it here..."
               />
               
-              <div className="flex justify-center items-center my-[-25px] md:my-[-40px] z-10">
+              <div className="flex justify-center items-center my-[-45px] md:my-[-60px] z-10">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
+
+               <Textarea
+                name="styleKeywords"
+                value={styleKeywords}
+                onChange={(e) => setStyleKeywords(e.target.value)}
+                className={cn(
+                  'bg-black/50 backdrop-blur-sm rounded-lg shadow-lg focus-visible:ring-primary',
+                  'shadow-primary/20 border-primary/20',
+                  'min-h-[50px]',
+                  'text-base md:text-lg'
+                )}
+                placeholder="Style keywords (e.g. dragon, minimalist)..."
+              />
             </CardContent>
           </div>
         );
