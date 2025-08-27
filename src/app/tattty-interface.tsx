@@ -117,15 +117,7 @@ export default function TatttyInterface() {
       case 'initial':
         return (
           <form action={generateAction} className="w-full">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-2xl font-bold">
-                <Bot className="text-primary" /> TaTTTy is listening...
-              </CardTitle>
-              <CardDescription>
-                Share your story, a memory, or an emotion. Your words will become a unique tattoo design.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               <div className="grid w-full gap-2 relative">
                 <Label htmlFor="story">Your Story</Label>
                 <Textarea
