@@ -1,6 +1,7 @@
 'use client';
 import { cn } from '@/lib/utils';
 import styles from './pulsating-orb.module.css';
+import Image from 'next/image';
 
 interface PulsatingOrbProps {
   isActive: boolean;
@@ -14,12 +15,17 @@ export default function PulsatingOrb({ isActive, onClick, isStatic = false }: Pu
       className={cn(
         styles.orbContainer,
         isStatic && styles.static,
+        isActive && styles.active,
       )}
       onClick={onClick}
     >
-      <div className={cn(styles.orb, isActive && styles.active)}>
-        <div className={styles.innerOrb}></div>
-      </div>
+      <Image 
+        src="https://i.imgur.com/f9DZekV.png"
+        alt="Pulsating Orb"
+        width={100}
+        height={100}
+        className={styles.orbImage}
+      />
     </div>
   );
 }
