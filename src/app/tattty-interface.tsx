@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
-import { useFormState } from 'react-dom';
+import { useEffect, useState, useTransition, useActionState } from 'react';
 import Image from 'next/image';
 import { handleGenerateTattoo, handleRefineTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
@@ -21,8 +20,8 @@ export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
 
-  const [generateState, generateAction] = useFormState(handleGenerateTattoo, { error: null, image: null, analysis: null });
-  const [refineState, refineAction] = useFormState(handleRefineTattoo, { error: null, image: null });
+  const [generateState, generateAction] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
+  const [refineState, refineAction] = useActionState(handleRefineTattoo, { error: null, image: null });
 
   const [isPending, startTransition] = useTransition();
 
