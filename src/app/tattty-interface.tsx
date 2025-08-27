@@ -207,9 +207,6 @@ export default function TatttyInterface() {
                   className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
                 />
               </div>
-               <Button type="submit" disabled={isGenerating}>
-                  {isGenerating ? 'Generating...' : 'Generate Tattoo'}
-              </Button>
             </CardContent>
           </form>
         );
