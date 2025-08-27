@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useActionState, useRef } from 'react';
-import { handleGenerateTattoo, handleRefineTattoo, handleTextToSpeech } from './actions';
+import { handleGenerateTattoo, handleRefineTattoo, handleTextToSpeech, handleSpeechToText } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -10,143 +10,91 @@ import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import PulsatingOrb from '@/components/pulsating-orb';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 
-type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
+type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining' | 'transcribing';
 
 export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
   const [storyInput, setStoryInput] = useState('');
   const [styleKeywords, setStyleKeywords] = useState('');
-  const [finalTranscript, setFinalTranscript] = useState('');
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
   const [audioState, audioAction, isAudioLoading] = useActionState(handleTextToSpeech, { error: null, audio: null });
+  const [sttState, sttAction, isTranscribing] = useActionState(handleSpeechToText, { error: null, text: null });
+
 
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [currentAudio, setCurrentAudio] = useState<HTMLAudioElement | null>(null);
 
-  const recognitionRef = useRef<any>(null);
-
-  useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = ''; // Auto-detect language
-      
-      recognition.onresult = (event) => {
-        let interimTranscript = '';
-        let latestFinalTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          if (event.results[i].isFinal) {
-            latestFinalTranscript += event.results[i][0].transcript;
-          } else {
-            interimTranscript += event.results[i][0].transcript;
-          }
-        }
-        setStoryInput(finalTranscript + interimTranscript);
-        if (latestFinalTranscript) {
-            setFinalTranscript(prev => prev + latestFinalTranscript + ' ');
-        }
-      };
-  
-      recognition.onerror = (event) => {
-          if (event.error !== 'no-speech' && event.error !== 'aborted') {
-            console.error('Speech recognition error', event.error);
-            if (event.error === 'not-allowed') {
-              toast({ variant: 'destructive', title: 'Permission Denied', description: 'Microphone access was denied. Please enable it in your browser settings.' });
-            } else {
-              toast({ variant: 'destructive', title: 'Speech Error', description: `An error occurred: ${event.error}` });
-            }
-          }
-          if (appState === 'listening') {
-              setAppState('initial');
-          }
-      };
-      
-      recognition.onend = () => {
-          if (appState === 'listening') {
-              setAppState('initial');
-              submitStory(finalTranscript.trim());
-          }
-      };
-  
-      recognitionRef.current = recognition;
-    } else {
-      console.warn('Speech recognition not supported in this browser.');
-      toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported in this browser.' });
-    }
-    
-    return () => {
-      if (recognitionRef.current && appState === 'listening') {
-        recognitionRef.current.stop();
-      }
-      if (currentAudio) {
-        currentAudio.pause();
-        setCurrentAudio(null);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalTranscript, appState]);
-
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const startListening = async () => {
-    if (!recognitionRef.current) {
-        toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported here.' });
-        return;
-    }
     try {
-      // Check for permission without activating the stream yet
-      const permission = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-      if (permission.state === 'denied') {
-        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
-        return;
-      }
-      
-      setStoryInput('');
-      setFinalTranscript('');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      recorder.onstop = () => {
+        setAppState('transcribing');
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const reader = new FileReader();
+        reader.readAsDataURL(audioBlob);
+        reader.onloadend = () => {
+            const base64Audio = reader.result as string;
+            const formData = new FormData();
+            formData.append('audio', base64Audio);
+            sttAction(formData);
+        };
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      recorder.start();
       setAppState('listening');
-      recognitionRef.current.start();
 
     } catch (error) {
       console.error('Error accessing microphone:', error);
-      if ((error as Error).name === 'NotAllowedError') {
+      if ((error as Error).name === 'NotAllowedError' || (error as Error).name === 'PermissionDeniedError') {
         toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
       } else {
         toast({ variant: 'destructive', title: 'Microphone Error', description: 'Could not access the microphone.' });
       }
+      setAppState('initial');
     }
   };
 
   const stopListening = () => {
-    if (recognitionRef.current && appState === 'listening') {
-      recognitionRef.current.stop();
-      // submitStory is called in onend
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
     }
   };
-  
-  const submitStory = (story: string) => {
-    if (story.length >= 50) {
-        const formData = new FormData();
-        formData.append('story', story);
-        if (styleKeywords) {
-          formData.append('styleKeywords', styleKeywords);
-        }
-        generateAction(formData);
 
+  const submitStory = (story: string) => {
+    if (story.trim().length > 0) {
+        setAppState('loading');
+
+        const genFormData = new FormData();
+        genFormData.append('story', story);
+        if (styleKeywords) {
+          genFormData.append('styleKeywords', styleKeywords);
+        }
+        generateAction(genFormData);
+        
         const ttsFormData = new FormData();
         ttsFormData.append('text', story);
         audioAction(ttsFormData);
 
     } else if (story.length > 0) {
-        toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
+        toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story.' });
     }
   }
 
@@ -179,6 +127,18 @@ export default function TatttyInterface() {
       setAppState('results');
     }
   }, [generateState, isGenerating, toast]);
+
+  useEffect(() => {
+    if (isTranscribing) setAppState('transcribing');
+    else if (sttState.error) {
+        toast({ variant: 'destructive', title: 'Transcription Error', description: sttState.error });
+        setAppState('initial');
+    } else if (sttState.text) {
+        setStoryInput(sttState.text);
+        submitStory(sttState.text);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sttState, isTranscribing, toast]);
   
   useEffect(() => {
     if (isRefining) setAppState('refining');
@@ -218,12 +178,12 @@ export default function TatttyInterface() {
     setAnalysis(null);
     setStoryInput('');
     setStyleKeywords('');
-    setFinalTranscript('');
   }
   
   const renderContent = () => {
     switch (appState) {
       case 'loading':
+      case 'transcribing':
         return <LoadingAnimation />;
       case 'initial':
       case 'listening':
@@ -288,5 +248,3 @@ export default function TatttyInterface() {
     </Card>
   );
 }
-
-    

@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { generateTattooDesign } from '@/ai/flows/generate-tattoo-design';
 import { refineTattooImage } from '@/ai/flows/refine-tattoo-image';
 import { textToSpeech } from '@/ai/flows/text-to-speech';
+import { speechToText } from '@/ai/flows/speech-to-text';
 
 
 const generateSchema = z.object({
-  story: z.string().min(50, { message: 'Please share a bit more of your story, at least 50 characters.' }),
+  story: z.string().min(1, { message: 'Please share a bit more of your story.' }),
   styleKeywords: z.string().optional(),
 });
 
@@ -22,6 +23,31 @@ const refineSchema = z.object({
 const ttsSchema = z.object({
   text: z.string(),
 });
+
+const sttSchema = z.object({
+    audio: z.string(),
+});
+
+export async function handleSpeechToText(prevState: any, formData: FormData) {
+    const validatedFields = sttSchema.safeParse({
+        audio: formData.get('audio'),
+    });
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid audio data.',
+        };
+    }
+
+    try {
+        const result = await speechToText({ audioDataUri: validatedFields.data.audio });
+        return { text: result.text };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to transcribe audio. Please try again.' };
+    }
+}
+
 
 export async function handleGenerateTattoo(prevState: any, formData: FormData) {
   const validatedFields = generateSchema.safeParse({
