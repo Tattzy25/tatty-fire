@@ -40,15 +40,10 @@ export default function TatttyInterface() {
       } catch (error) {
         console.error('Error accessing microphone:', error);
         setHasMicPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Microphone Access Denied',
-          description: 'Please enable microphone permissions in your browser settings to use voice input.',
-        });
       }
     };
     getMicPermission();
-  }, [toast]);
+  }, []);
   
   useEffect(() => {
     if (typeof window !== 'undefined' && hasMicPermission) {
@@ -76,7 +71,7 @@ export default function TatttyInterface() {
 
         recognition.onerror = (event) => {
             console.error('Speech recognition error', event.error);
-            if (event.error !== 'no-speech') {
+            if (event.error !== 'no-speech' && event.error !== 'aborted') {
               toast({ variant: 'destructive', title: 'Speech Error', description: 'Could not start speech recognition. Please check your microphone permissions.' });
             }
             setAppState('initial');
@@ -100,7 +95,7 @@ export default function TatttyInterface() {
     }
     
     return () => {
-      if (recognitionRef.current) {
+      if (recognitionRef.current && appState === 'listening') {
         recognitionRef.current.stop();
       }
     };
@@ -110,6 +105,8 @@ export default function TatttyInterface() {
 
   const startListening = () => {
     if (recognitionRef.current) {
+      setStory('');
+      setFinalTranscript('');
       setAppState('listening');
       recognitionRef.current.start();
     }
@@ -117,8 +114,8 @@ export default function TatttyInterface() {
 
   const stopListening = () => {
     if (recognitionRef.current) {
-      setAppState('initial');
       recognitionRef.current.stop();
+      setAppState('initial');
     }
   };
   
@@ -252,3 +249,5 @@ export default function TatttyInterface() {
     </Card>
   );
 }
+
+    
