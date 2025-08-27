@@ -32,55 +32,54 @@ export default function TatttyInterface() {
 
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn('Speech recognition not supported in this browser.');
-      toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported in this browser.' });
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = ''; // Auto-detect language
-    
-    recognition.onresult = (event) => {
-      let interimTranscript = '';
-      let latestFinalTranscript = '';
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) {
-          latestFinalTranscript += event.results[i][0].transcript;
-        } else {
-          interimTranscript += event.results[i][0].transcript;
-        }
-      }
-      setTranscribedStory(finalTranscript + interimTranscript);
-      if (latestFinalTranscript) {
-          setFinalTranscript(prev => prev + latestFinalTranscript + ' ');
-      }
-    };
-
-    recognition.onerror = (event) => {
-        console.error('Speech recognition error', event.error);
-        if (event.error !== 'no-speech' && event.error !== 'aborted') {
-          if (event.error === 'not-allowed') {
-            toast({ variant: 'destructive', title: 'Permission Denied', description: 'Microphone access was denied. Please enable it in your browser settings.' });
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = ''; // Auto-detect language
+      
+      recognition.onresult = (event) => {
+        let interimTranscript = '';
+        let latestFinalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            latestFinalTranscript += event.results[i][0].transcript;
           } else {
-            toast({ variant: 'destructive', title: 'Speech Error', description: `An error occurred: ${event.error}` });
+            interimTranscript += event.results[i][0].transcript;
           }
         }
-        setAppState('initial');
-    };
-    
-    recognition.onend = () => {
-        if (appState === 'listening') {
-            setAppState('initial');
-            const formData = new FormData();
-            formData.append('story', finalTranscript);
-            generateAction(formData);
+        setTranscribedStory(finalTranscript + interimTranscript);
+        if (latestFinalTranscript) {
+            setFinalTranscript(prev => prev + latestFinalTranscript + ' ');
         }
-    };
-
-    recognitionRef.current = recognition;
+      };
+  
+      recognition.onerror = (event) => {
+          console.error('Speech recognition error', event.error);
+          if (event.error !== 'no-speech' && event.error !== 'aborted') {
+            if (event.error === 'not-allowed') {
+              toast({ variant: 'destructive', title: 'Permission Denied', description: 'Microphone access was denied. Please enable it in your browser settings.' });
+            } else {
+              toast({ variant: 'destructive', title: 'Speech Error', description: `An error occurred: ${event.error}` });
+            }
+          }
+          setAppState('initial');
+      };
+      
+      recognition.onend = () => {
+          if (appState === 'listening') {
+              setAppState('initial');
+              const formData = new FormData();
+              formData.append('story', finalTranscript);
+              generateAction(formData);
+          }
+      };
+  
+      recognitionRef.current = recognition;
+    } else {
+      console.warn('Speech recognition not supported in this browser.');
+      toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported in this browser.' });
+    }
     
     return () => {
       if (recognitionRef.current && appState === 'listening') {
@@ -88,20 +87,26 @@ export default function TatttyInterface() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalTranscript, toast]);
+  }, [finalTranscript]);
 
 
   const startListening = async () => {
+    if (!recognitionRef.current) {
+        toast({ variant: 'destructive', title: 'Unsupported Browser', description: 'Speech recognition is not supported here.' });
+        return;
+    }
     try {
+      // Request microphone access
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Stop the tracks immediately since we're using SpeechRecognition API, not manual processing
       stream.getTracks().forEach(track => track.stop());
 
-      if (recognitionRef.current) {
-        setTranscribedStory('');
-        setFinalTranscript('');
-        setAppState('listening');
-        recognitionRef.current.start();
-      }
+      // Now that we have permission, start recognition
+      setTranscribedStory('');
+      setFinalTranscript('');
+      setAppState('listening');
+      recognitionRef.current.start();
+
     } catch (error) {
       console.error('Error accessing microphone:', error);
       if ((error as Error).name === 'NotAllowedError') {
@@ -128,14 +133,13 @@ export default function TatttyInterface() {
   };
   
   const handleStorySubmit = (formData: FormData) => {
-    // Check if manual story has enough content, otherwise use transcribed story
     const manualStory = formData.get('story') as string;
-    if (manualStory && manualStory.length >= 50) {
-       generateAction(formData);
-    } else if (finalTranscript.length >= 50) {
-      const transcriptFormData = new FormData();
-      transcriptFormData.append('story', finalTranscript);
-      generateAction(transcriptFormData);
+    const storyToSubmit = (manualStory && manualStory.length >= 50) ? manualStory : finalTranscript;
+    
+    if (storyToSubmit.length >= 50) {
+      const submissionFormData = new FormData();
+      submissionFormData.append('story', storyToSubmit);
+      generateAction(submissionFormData);
     } else {
        toast({ variant: 'destructive', title: 'Story too short', description: 'Please share a bit more of your story, at least 50 characters.' });
     }
@@ -187,7 +191,7 @@ export default function TatttyInterface() {
       case 'listening':
         return (
           <form action={handleStorySubmit} className="w-full">
-            <CardContent className="pt-6 flex flex-col gap-2">
+            <CardContent className="pt-6 flex flex-col gap-0">
               <Textarea
                 id="story-output"
                 name="story-output"
@@ -201,7 +205,7 @@ export default function TatttyInterface() {
                 placeholder="Your transcribed story will appear here..."
               />
               
-              <div className="flex justify-center items-center">
+              <div className="flex justify-center items-center my-[-40px] z-10">
                  <PulsatingOrb isActive={appState === 'listening'} onClick={handleMicClick} />
               </div>
 
@@ -219,14 +223,7 @@ export default function TatttyInterface() {
                   'shadow-primary/20 border-primary/20'
                 )}
               />
-               <button type="submit" className="hidden" aria-hidden="true" onClick={(e) => {
-                 // Prevent default form submission if we're going to use the transcript
-                 const manualStory = manualStoryInput;
-                 if (!(manualStory && manualStory.length >= 50) && finalTranscript.length >= 50) {
-                   e.preventDefault();
-                   handleStorySubmit(new FormData());
-                 }
-               }}>Submit</button>
+               <button type="submit" className="hidden" aria-hidden="true">Submit</button>
             </CardContent>
           </form>
         );

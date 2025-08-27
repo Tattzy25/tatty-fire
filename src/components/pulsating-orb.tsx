@@ -22,7 +22,8 @@ export default function PulsatingOrb({ isActive, onClick, isStatic = false }: Pu
       <Image 
         src="https://i.imgur.com/f9DZekV.png"
         alt="Pulsating Orb"
-        fill
+        width={150}
+        height={150}
         className={styles.orbImage}
         priority
       />
