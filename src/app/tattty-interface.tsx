@@ -175,7 +175,7 @@ export default function TatttyInterface() {
                   name="story-output"
                   value={transcribedStory}
                   readOnly
-                  className="bg-black text-center backdrop-blur-sm"
+                  className="bg-black/50 text-center backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
                   rows={4}
                   placeholder=""
                 />
@@ -204,7 +204,7 @@ export default function TatttyInterface() {
                   minLength={50}
                   value={manualStoryInput}
                   onChange={(e) => setManualStoryInput(e.target.value)}
-                  className="bg-black backdrop-blur-sm"
+                  className="bg-black/50 backdrop-blur-sm rounded-lg shadow-lg shadow-primary/30 border-primary/20 focus-visible:ring-primary"
                 />
               </div>
                <Button type="submit" disabled={isGenerating}>
