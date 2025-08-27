@@ -1,0 +1,31 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  grid-template-rows: repeat(10, 1fr);
+  width: 200px;
+  height: 200px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  background-color: hsl(var(--primary) / 0.2);
+  border-radius: 50%;
+  animation: pulse 2s infinite ease-in-out;
+  animation-delay: var(--delay);
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(0.5);
+    background-color: hsl(var(--primary) / 0.3);
+  }
+  50% {
+    transform: scale(1.2);
+    background-color: hsl(var(--accent) / 0.8);
+  }
+}

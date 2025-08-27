@@ -1,1 +1,6 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/analyze-user-story.ts';
+import '@/ai/flows/generate-tattoo-design.ts';
+import '@/ai/flows/refine-tattoo-image.ts';
