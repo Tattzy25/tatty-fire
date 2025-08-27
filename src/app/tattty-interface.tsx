@@ -1,25 +1,23 @@
 'use client';
 
-import { useEffect, useState, useActionState, useRef } from 'react';
+import { useEffect, useState, useActionState } from 'react';
 import { handleGenerateTattoo, handleRefineTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
-import { Sparkles, Bot, Mic, Waves } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
-type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
+type AppState = 'initial' | 'loading' | 'results' | 'refining';
 
 export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
   const [story, setStory] = useState('');
-  const [story2, setStory2] = useState('');
 
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
   const [refineState, refineAction, isRefining] = useActionState(handleRefineTattoo, { error: null, image: null });
@@ -27,8 +25,6 @@ export default function TatttyInterface() {
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<string | null>(null);
   
-  const recognitionRef = useRef<any>(null);
-
   useEffect(() => {
     if (isGenerating) setAppState('loading');
     else if (generateState.error) {
@@ -52,51 +48,6 @@ export default function TatttyInterface() {
     }
   }, [refineState, isRefining, toast]);
 
-  const handleMicClick = () => {
-    if (appState === 'listening') {
-      recognitionRef.current?.stop();
-      setAppState('initial');
-      return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      toast({ variant: 'destructive', title: 'Error', description: "Your browser doesn't support Speech Recognition." });
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = 'en-US';
-
-    recognition.onstart = () => setAppState('listening');
-    recognition.onend = () => {
-        setAppState('initial');
-        // Automatically submit when the user stops talking.
-        if (story.length >= 50) {
-            const formData = new FormData();
-            formData.append('story', story);
-            generateAction(formData);
-        }
-    };
-    recognition.onerror = (event) => {
-      toast({ variant: 'destructive', title: 'Speech Error', description: event.error });
-      setAppState('initial');
-    };
-    
-    recognition.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .map(result => result[0])
-        .map(result => result.transcript)
-        .join('');
-      setStory(transcript);
-    };
-
-    recognition.start();
-    recognitionRef.current = recognition;
-  };
-
   const onRefine = (formData: FormData) => {
     if (!currentImage) return;
     formData.append('initialImage', currentImage);
@@ -114,7 +65,6 @@ export default function TatttyInterface() {
     switch (appState) {
       case 'loading':
         return <LoadingAnimation />;
-      case 'listening':
       case 'initial':
         return (
           <form action={generateAction} className="w-full">
@@ -123,39 +73,20 @@ export default function TatttyInterface() {
                 <Textarea
                   id="story"
                   name="story"
-                  placeholder=""
-                  rows={8}
-                  value={story}
-                  readOnly
-                  className="bg-background/50"
-                />
-              </div>
-              <div className="grid w-full gap-2 relative">
-                <Textarea
-                  id="story2"
-                  name="story2"
-                  placeholder="Click the mic to speak or type your story here..."
+                  placeholder="Type your story here..."
                   rows={8}
                   required
                   minLength={50}
-                  value={story2}
-                  onChange={(e) => setStory2(e.target.value)}
-                  className="bg-background/50 pr-12"
+                  value={story}
+                  onChange={(e) => setStory(e.target.value)}
+                  className="bg-background/50"
                 />
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={handleMicClick}
-                  className="absolute bottom-3 right-3 text-foreground/70 hover:text-primary hover:bg-primary/10"
-                >
-                  {appState === 'listening' ? <Waves className="h-5 w-5 text-primary animate-pulse" /> : <Mic className="h-5 w-5" />}
-                  <span className="sr-only">Record your story</span>
-                </Button>
               </div>
             </CardContent>
             <CardFooter className="flex-col gap-4 pt-6">
-               {appState === 'listening' && <p className="text-sm text-primary animate-pulse">Listening...</p>}
+                <Button type="submit" disabled={isGenerating || story.length < 50}>
+                    {isGenerating ? 'Generating...' : 'Generate My Tattoo'}
+                </Button>
             </CardFooter>
           </form>
         );
