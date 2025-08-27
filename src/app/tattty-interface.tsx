@@ -103,9 +103,13 @@ export default function TatttyInterface() {
         return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => track.stop());
-
+      // Check for permission without activating the stream yet
+      const permission = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+      if (permission.state === 'denied') {
+        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
+        return;
+      }
+      
       setStoryInput('');
       setFinalTranscript('');
       setAppState('listening');
@@ -284,3 +288,5 @@ export default function TatttyInterface() {
     </Card>
   );
 }
+
+    
