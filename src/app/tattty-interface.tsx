@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useActionState, useRef } from 'react';
-import { handleGenerateTattoo, handleRefineTattoo } from './actions';
+import { handleGenerateTattoo } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,7 +11,7 @@ import { Logo } from '@/components/icons';
 import LoadingAnimation from '@/components/loading-animation';
 import TattooResults from '@/components/tattoo-results';
 import { Mic, MicOff } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { handleRefineTattoo } from './actions';
 
 
 type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
@@ -19,7 +19,8 @@ type AppState = 'initial' | 'listening' | 'loading' | 'results' | 'refining';
 export default function TatttyInterface() {
   const { toast } = useToast();
   const [appState, setAppState] = useState<AppState>('initial');
-  const [story, setStory] = useState('');
+  const [transcribedStory, setTranscribedStory] = useState('');
+  const [manualStoryInput, setManualStoryInput] = useState('');
   const [finalTranscript, setFinalTranscript] = useState('');
   
   const [generateState, generateAction, isGenerating] = useActionState(handleGenerateTattoo, { error: null, image: null, analysis: null });
@@ -41,7 +42,6 @@ export default function TatttyInterface() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = 'en-US'; // Default language, can be changed
     
     recognition.onresult = (event) => {
       let interimTranscript = '';
@@ -53,7 +53,7 @@ export default function TatttyInterface() {
           interimTranscript += event.results[i][0].transcript;
         }
       }
-      setStory(finalTranscript + interimTranscript);
+      setTranscribedStory(finalTranscript + interimTranscript);
       if (latestFinalTranscript) {
           setFinalTranscript(prev => prev + latestFinalTranscript + ' ');
       }
@@ -65,21 +65,14 @@ export default function TatttyInterface() {
           if (event.error === 'not-allowed') {
             toast({ variant: 'destructive', title: 'Permission Denied', description: 'Microphone access was denied. Please enable it in your browser settings.' });
           } else {
-            toast({ variant: 'destructive', title: 'Speech Error', description: 'An error occurred during speech recognition.' });
+            toast({ variant: 'destructive', title: 'Speech Error', description: `An error occurred: ${event.error}` });
           }
         }
         setAppState('initial');
     };
     
     recognition.onend = () => {
-      // Check if it should submit
-      if (appState === 'listening' && story.trim().length > 0) {
-          const formData = new FormData();
-          formData.append('story', story);
-          handleStorySubmit(formData);
-      } else {
         setAppState('initial');
-      }
     };
 
     recognitionRef.current = recognition;
@@ -90,38 +83,43 @@ export default function TatttyInterface() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalTranscript, toast, story, appState]);
+  }, [finalTranscript, toast]);
 
 
   const startListening = async () => {
     try {
       // Request mic permission every time. The browser will only prompt the first time.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => track.stop()); // Stop the track immediately, we just needed the permission
+      // We got permission, we can now stop the track as we don't need it.
+      // The SpeechRecognition API will handle the microphone stream itself.
+      stream.getTracks().forEach(track => track.stop());
 
       if (recognitionRef.current) {
-        setStory('');
+        setTranscribedStory('');
         setFinalTranscript('');
         setAppState('listening');
         recognitionRef.current.start();
       }
     } catch (error) {
       console.error('Error accessing microphone:', error);
-      toast({ variant: 'destructive', title: 'Microphone Error', description: 'Could not access the microphone. Please check your browser permissions.' });
+      if ((error as Error).name === 'NotAllowedError') {
+        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Microphone access was denied. Please enable it in your browser settings.' });
+      } else {
+        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Could not access the microphone.' });
+      }
     }
   };
 
   const stopListening = () => {
     if (recognitionRef.current) {
       recognitionRef.current.stop();
-      // onend will handle the state transition and submission
+      setAppState('initial');
     }
   };
   
   const handleStorySubmit = (formData: FormData) => {
-    if (appState === 'listening') {
-        recognitionRef.current?.stop();
-    }
+    // When submitting manually, we use the content of the manual input field
+    formData.set('story', manualStoryInput);
     generateAction(formData);
   }
   
@@ -158,10 +156,11 @@ export default function TatttyInterface() {
     setAppState('initial');
     setCurrentImage(null);
     setAnalysis(null);
-    setStory('');
+    setTranscribedStory('');
+    setManualStoryInput('');
     setFinalTranscript('');
   }
-
+  
   const renderContent = () => {
     switch (appState) {
       case 'loading':
@@ -175,9 +174,9 @@ export default function TatttyInterface() {
                 <Textarea
                   id="story-output"
                   name="story-output"
-                  value={story}
+                  value={transcribedStory}
                   readOnly
-                  className="bg-background/50 pr-12 text-center"
+                  className="bg-background/50 text-center"
                   rows={4}
                   placeholder=""
                 />
@@ -204,8 +203,8 @@ export default function TatttyInterface() {
                   rows={4}
                   required
                   minLength={50}
-                  value={story}
-                  onChange={(e) => setStory(e.target.value)}
+                  value={manualStoryInput}
+                  onChange={(e) => setManualStoryInput(e.target.value)}
                   className="bg-background/50"
                 />
               </div>
